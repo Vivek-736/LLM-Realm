@@ -9,7 +9,6 @@ interface ThreadPageProps {
 
 export async function generateMetadata({ params }: ThreadPageProps) {
   const { id } = await params;
-  
   const thread = await prisma.thread.findUnique({
     where: { id },
     select: { title: true },
@@ -51,11 +50,35 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
     id: thread.id,
     title: thread.title,
     userId: thread.userId,
-    turns: thread.turns.map((turn) => ({
+    turns: thread.turns.map((turn: {
+      id: string;
+      prompt: string;
+      turnIndex: number;
+      messages: {
+        id: string;
+        modelId: string;
+        content: string;
+        ttftMs: number | null;
+        tokensPerSec: number | null;
+        totalTokens: number | null;
+        status: string;
+      }[];
+      votes: {
+        selectedModelId: string;
+      }[];
+    }) => ({
       id: turn.id,
       prompt: turn.prompt,
       turnIndex: turn.turnIndex,
-      messages: turn.messages.map((msg) => ({
+      messages: turn.messages.map((msg: {
+        id: string;
+        modelId: string;
+        content: string;
+        ttftMs: number | null;
+        tokensPerSec: number | null;
+        totalTokens: number | null;
+        status: string;
+      }) => ({
         id: msg.id,
         modelId: msg.modelId,
         content: msg.content,
@@ -64,7 +87,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
         totalTokens: msg.totalTokens,
         status: msg.status,
       })),
-      votes: turn.votes.map((vote) => ({
+      votes: turn.votes.map((vote: { selectedModelId: string }) => ({
         selectedModelId: vote.selectedModelId,
       })),
     })),
