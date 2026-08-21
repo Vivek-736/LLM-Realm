@@ -1,8 +1,9 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   SignedIn,
   SignedOut,
@@ -19,6 +20,7 @@ import {
   Moon,
   PanelLeftClose,
   MessageSquareDashed,
+  MessageSquare,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -30,9 +32,28 @@ interface SidebarProps {
   onToggleTheme: () => void;
 }
 
+interface ThreadItem {
+  readonly id: string;
+  readonly title: string;
+  readonly turnCount: number;
+}
+
+interface GroupedThreadsData {
+  readonly today: readonly ThreadItem[];
+  readonly thisWeek: readonly ThreadItem[];
+  readonly earlier: readonly ThreadItem[];
+}
+
 export function Sidebar({ isOpen, onToggle, theme, onToggleTheme }: SidebarProps) {
   const pathname = usePathname();
-  const { user } = useUser();
+  const router = useRouter();
+  const { user, isSignedIn } = useUser();
+
+  const [threads, setThreads] = useState<GroupedThreadsData>({
+    today: [],
+    thisWeek: [],
+    earlier: [],
+  });
 
   const displayName =
     user?.fullName ||
@@ -42,11 +63,48 @@ export function Sidebar({ isOpen, onToggle, theme, onToggleTheme }: SidebarProps
     "Signed In";
   const displayEmail = user?.primaryEmailAddress?.emailAddress || "";
 
+  useEffect(() => {
+    if (isSignedIn) {
+      async function loadUserThreads() {
+        try {
+          const res = await fetch("/api/threads", { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.threads) {
+              setThreads(data.threads);
+            }
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      loadUserThreads();
+
+      const handleUpdate = () => {
+        loadUserThreads();
+      };
+
+      window.addEventListener("arena:thread-updated", handleUpdate);
+      window.addEventListener("focus", handleUpdate);
+
+      return () => {
+        window.removeEventListener("arena:thread-updated", handleUpdate);
+        window.removeEventListener("focus", handleUpdate);
+      };
+    }
+  }, [isSignedIn, pathname]);
+
   const navItems = [
     { label: "Arena", href: "/", icon: Layers },
     { label: "Leaderboard", href: "/leaderboard", icon: BarChart2 },
     { label: "Models", href: "/models", icon: Cpu },
   ] as const;
+
+  const hasAnyThreads =
+    threads.today.length > 0 ||
+    threads.thisWeek.length > 0 ||
+    threads.earlier.length > 0;
 
   return (
     <>
@@ -127,9 +185,9 @@ export function Sidebar({ isOpen, onToggle, theme, onToggleTheme }: SidebarProps
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-5 px-1.5 text-[11px] text-foreground-muted hover:text-foreground hover:bg-surface-hover flex items-center gap-1 font-medium"
+                className="h-5 px-1.5 text-[11px] text-foreground-muted hover:text-foreground hover:bg-surface-hover flex items-center gap-1 font-medium cursor-pointer"
                 onClick={() => {
-                  window.location.href = "/";
+                  router.push("/");
                 }}
               >
                 <Plus className="h-3 w-3" />
@@ -137,10 +195,10 @@ export function Sidebar({ isOpen, onToggle, theme, onToggleTheme }: SidebarProps
               </Button>
             </div>
 
-            {/* Dynamic Thread Container / Empty States */}
-            <div className="flex-1 flex flex-col justify-center overflow-y-auto px-2 text-xs">
+            {/* Dynamic Thread Container */}
+            <div className="flex-1 overflow-y-auto px-1 space-y-3 text-xs">
               <SignedOut>
-                <div className="flex flex-col items-center justify-center p-4 text-center space-y-2.5 rounded-xl border border-dashed border-border/80 bg-surface-elevated/40">
+                <div className="flex flex-col items-center justify-center p-4 text-center space-y-2.5 rounded-xl border border-dashed border-border/80 bg-surface-elevated/40 my-auto">
                   <MessageSquareDashed className="h-5 w-5 text-foreground-muted/60" />
                   <div className="space-y-1">
                     <p className="text-xs font-medium text-foreground">
@@ -163,15 +221,103 @@ export function Sidebar({ isOpen, onToggle, theme, onToggleTheme }: SidebarProps
               </SignedOut>
 
               <SignedIn>
-                <div className="flex flex-col items-center justify-center p-4 text-center space-y-1.5 rounded-xl border border-dashed border-border/70 bg-surface-elevated/30">
-                  <MessageSquareDashed className="h-5 w-5 text-foreground-muted/60" />
-                  <p className="text-xs font-medium text-foreground">
-                    No chat history yet
-                  </p>
-                  <p className="text-[11px] text-foreground-muted leading-relaxed">
-                    Send a prompt in the arena to start and save your thread history here.
-                  </p>
-                </div>
+                {!hasAnyThreads ? (
+                  <div className="flex flex-col items-center justify-center p-4 text-center space-y-1.5 rounded-xl border border-dashed border-border/70 bg-surface-elevated/30 my-4">
+                    <MessageSquare className="h-5 w-5 text-foreground-muted/60" />
+                    <p className="text-xs font-medium text-foreground">
+                      No chat history yet
+                    </p>
+                    <p className="text-[11px] text-foreground-muted leading-relaxed">
+                      Send a prompt in the arena to start and save your thread history here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {threads.today.length > 0 && (
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-medium text-foreground-muted/70 px-2 block">
+                          Today
+                        </span>
+                        {threads.today.map((t) => {
+                          const isActive = pathname === `/threads/${t.id}`;
+                          return (
+                            <Link
+                              key={t.id}
+                              href={`/threads/${t.id}`}
+                              className={cn(
+                                "w-full text-left rounded-lg px-2.5 py-1.5 transition-colors flex items-center justify-between gap-2 group",
+                                isActive
+                                  ? "bg-surface-hover text-foreground font-medium"
+                                  : "text-foreground-muted hover:bg-surface-hover/60 hover:text-foreground"
+                              )}
+                            >
+                              <span className="truncate text-xs">{t.title}</span>
+                              <span className="text-[10px] text-foreground-muted/60 shrink-0 font-mono">
+                                {t.turnCount}
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {threads.thisWeek.length > 0 && (
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-medium text-foreground-muted/70 px-2 block">
+                          This week
+                        </span>
+                        {threads.thisWeek.map((t) => {
+                          const isActive = pathname === `/threads/${t.id}`;
+                          return (
+                            <Link
+                              key={t.id}
+                              href={`/threads/${t.id}`}
+                              className={cn(
+                                "w-full text-left rounded-lg px-2.5 py-1.5 transition-colors flex items-center justify-between gap-2 group",
+                                isActive
+                                  ? "bg-surface-hover text-foreground font-medium"
+                                  : "text-foreground-muted hover:bg-surface-hover/60 hover:text-foreground"
+                              )}
+                            >
+                              <span className="truncate text-xs">{t.title}</span>
+                              <span className="text-[10px] text-foreground-muted/60 shrink-0 font-mono">
+                                {t.turnCount}
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {threads.earlier.length > 0 && (
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-medium text-foreground-muted/70 px-2 block">
+                          Earlier
+                        </span>
+                        {threads.earlier.map((t) => {
+                          const isActive = pathname === `/threads/${t.id}`;
+                          return (
+                            <Link
+                              key={t.id}
+                              href={`/threads/${t.id}`}
+                              className={cn(
+                                "w-full text-left rounded-lg px-2.5 py-1.5 transition-colors flex items-center justify-between gap-2 group",
+                                isActive
+                                  ? "bg-surface-hover text-foreground font-medium"
+                                  : "text-foreground-muted hover:bg-surface-hover/60 hover:text-foreground"
+                              )}
+                            >
+                              <span className="truncate text-xs">{t.title}</span>
+                              <span className="text-[10px] text-foreground-muted/60 shrink-0 font-mono">
+                                {t.turnCount}
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </SignedIn>
             </div>
           </div>
