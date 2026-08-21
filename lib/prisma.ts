@@ -4,11 +4,13 @@ import { PrismaClient } from "@prisma/client";
 
 const connectionString = process.env.DATABASE_URL;
 
-if (!connectionString) {
-  throw new Error("Missing required environment variable: DATABASE_URL");
-}
+const pool = new Pool({
+  connectionString: connectionString || undefined,
+  ssl: connectionString && connectionString.includes("sslmode=require")
+    ? { rejectUnauthorized: false }
+    : undefined,
+});
 
-const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 
 const globalForPrisma = globalThis as unknown as {
