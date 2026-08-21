@@ -8,12 +8,27 @@ if (!connectionString) {
   throw new Error("Missing required environment variable: DATABASE_URL");
 }
 
-const pool = new Pool({ connectionString });
-const adapter = new PrismaPg(pool);
-
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
+  pool: Pool | undefined;
+  adapter: PrismaPg | undefined;
 };
+
+function createPool() {
+  const created = new Pool({
+    connectionString,
+    idleTimeoutMillis: 30_000,
+    keepAlive: true,
+  });
+  created.on("error", (error) => {
+    console.error("Unexpected error on idle Postgres client", error);
+  });
+  return created;
+}
+
+const pool = globalForPrisma.pool ?? createPool();
+
+const adapter = globalForPrisma.adapter ?? new PrismaPg(pool);
 
 export const prisma =
   globalForPrisma.prisma ??
@@ -24,6 +39,8 @@ export const prisma =
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
+  globalForPrisma.pool = pool;
+  globalForPrisma.adapter = adapter;
 }
 
 export default prisma;
