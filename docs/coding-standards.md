@@ -71,4 +71,4 @@ This document defines the architectural and coding conventions for the LLM Realm
   - Run linter: `pnpm run lint`
 - **Type Checking**:
   - Run typecheck: `pnpm run typecheck`
-- **Pre-commit Automation**: Husky and `lint-staged` run formatting and linting on staged files before every commit.
+- **Pre-commit Automation**: Husky runs `lint-staged` (formatting and linting on staged files) and `tsc --noEmit` (a full type check) before every commit.
