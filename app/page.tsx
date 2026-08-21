@@ -2,106 +2,86 @@
 
 import * as React from "react";
 import { useState, useEffect } from "react";
+import { useAuth, SignInButton } from "@clerk/nextjs";
+import { toast } from "sonner";
 import posthog from "posthog-js";
 import {
   Trophy,
   AlertCircle,
   RotateCcw,
   Zap,
-  Clock,
-  Coins,
   ArrowUp,
   X,
-  Plus,
   ChevronDown,
   ChevronUp,
+  LogIn,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-
-interface ModelColumn {
-  readonly id: string;
-  readonly initial: string;
-  readonly fullName: string;
-  readonly shortName: string;
-  readonly status: "completed" | "winner" | "error";
-  readonly content: string;
-  readonly ttftMs: number;
-  readonly speedTps: number;
-  readonly totalTokens: number;
-  readonly cost: string;
-  readonly winRecord: string;
-  readonly errorMessage?: string;
-}
-
-const INITIAL_MODELS: readonly ModelColumn[] = [
-  {
-    id: "model-1",
-    initial: "L",
-    fullName: "meta-llama/llama-3.3-70b-instruct:free",
-    shortName: "Llama 3.3 70B",
-    status: "completed",
-    content:
-      "A pure function avoids mutating external state and always produces the same output for a given input:\n\n```typescript\nexport const computeThroughput = (\n  tokens: number,\n  durationMs: number\n): number => {\n  if (durationMs <= 0) return 0;\n  return Number(((tokens / durationMs) * 1000).toFixed(2));\n};\n```",
-    ttftMs: 182,
-    speedTps: 64.2,
-    totalTokens: 284,
-    cost: "$0.0000",
-    winRecord: "0/2",
-  },
-  {
-    id: "model-2",
-    initial: "G",
-    fullName: "google/gemini-2.0-flash-exp:free",
-    shortName: "Gemini 2.0 Flash",
-    status: "winner",
-    content:
-      "Here is a functional, immutable implementation using readonly timestamps and reducer math:\n\n```typescript\ninterface StreamChunk {\n  readonly timestamp: number;\n  readonly tokenCount: number;\n}\n\nexport const calcThroughput = (\n  chunks: readonly StreamChunk[]\n): number => {\n  if (chunks.length < 2) return 0;\n  const elapsed = chunks[chunks.length - 1].timestamp - chunks[0].timestamp;\n  const total = chunks.reduce((acc, c) => acc + c.tokenCount, 0);\n  return elapsed > 0 ? (total / elapsed) * 1000 : 0;\n};\n```",
-    ttftMs: 118,
-    speedTps: 92.5,
-    totalTokens: 312,
-    cost: "$0.0000",
-    winRecord: "2/2",
-  },
-  {
-    id: "model-3",
-    initial: "M",
-    fullName: "mistralai/mistral-small-24b-instruct:free",
-    shortName: "Mistral Small 24B",
-    status: "error",
-    content: "",
-    ttftMs: 0,
-    speedTps: 0,
-    totalTokens: 0,
-    cost: "$0.0000",
-    winRecord: "0/2",
-    errorMessage:
-      "The upstream provider encountered a temporary timeout. The other two models answered without interruption.",
-  },
-];
+import { ModelPickerDialog } from "@/features/model-picker/components/model-picker-dialog";
+import { FreeModel } from "@/features/model-picker/types";
+import { FALLBACK_FREE_MODELS } from "@/features/model-picker/service";
 
 export default function Home() {
-  const [selectedWinnerId, setSelectedWinnerId] = useState<string>("model-2");
+  const { isSignedIn } = useAuth();
+
+  const [availableModels, setAvailableModels] = useState<readonly FreeModel[]>(
+    FALLBACK_FREE_MODELS
+  );
+  const [selectedModelIds, setSelectedModelIds] = useState<string[]>([
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "poolside/laguna-s-2.1:free",
+  ]);
+
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [hasStartedTurn, setHasStartedTurn] = useState(false);
+  const [selectedWinnerId, setSelectedWinnerId] = useState<string>("nvidia/nemotron-3-ultra-550b-a55b:free");
   const [showMetrics, setShowMetrics] = useState<Record<string, boolean>>({
-    "model-1": true,
-    "model-2": true,
-    "model-3": true,
+    "nvidia/nemotron-3-ultra-550b-a55b:free": true,
+    "google/gemma-4-26b-a4b-it:free": true,
+    "poolside/laguna-s-2.1:free": true,
   });
   const [inputPrompt, setInputPrompt] = useState<string>("");
-  const [userQuery, setUserQuery] = useState<string>(
-    "Write a pure function in TypeScript that computes token throughput given a stream chunk array."
-  );
-
-  const [activeModels, setActiveModels] = useState<string[]>([
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "google/gemini-2.0-flash-exp:free",
-    "mistralai/mistral-small-24b-instruct:free",
-  ]);
+  const [userQuery, setUserQuery] = useState<string>("");
 
   useEffect(() => {
     posthog.capture("homepage_viewed");
+
+    async function loadModels() {
+      try {
+        const res = await fetch("/api/models");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.models && data.models.length > 0) {
+            setAvailableModels(data.models);
+          }
+        }
+      } catch {
+        // Keeps fallback
+      }
+    }
+    loadModels();
   }, []);
+
+  const toggleModelSelection = (modelId: string) => {
+    if (selectedModelIds.includes(modelId)) {
+      if (selectedModelIds.length > 1) {
+        setSelectedModelIds((prev) => prev.filter((id) => id !== modelId));
+      }
+    } else {
+      if (selectedModelIds.length < 3) {
+        setSelectedModelIds((prev) => [...prev, modelId]);
+      }
+    }
+  };
+
+  const removeModel = (modelId: string) => {
+    if (selectedModelIds.length > 1) {
+      setSelectedModelIds((prev) => prev.filter((id) => id !== modelId));
+    }
+  };
 
   const toggleMetrics = (modelId: string) => {
     setShowMetrics((prev) => ({
@@ -111,260 +91,306 @@ export default function Home() {
   };
 
   const handleVote = (modelId: string) => {
-    setSelectedWinnerId(modelId);
-    posthog.capture("vote_submitted", { modelId });
-  };
-
-  const handleRemoveModel = (modelName: string) => {
-    if (activeModels.length > 1) {
-      setActiveModels((prev) => prev.filter((m) => m !== modelName));
+    if (!isSignedIn) {
+      toast.warning("Please sign in to cast your vote");
+      return;
     }
+    setSelectedWinnerId(modelId);
+    toast.success("Vote recorded for model");
+    posthog.capture("vote_submitted", { modelId });
   };
 
   const handleSendPrompt = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSignedIn) {
+      toast.warning("Please sign in to prompt models in the arena");
+      return;
+    }
     if (!inputPrompt.trim()) return;
     setUserQuery(inputPrompt);
     setInputPrompt("");
-    posthog.capture("prompt_sent", { promptLength: inputPrompt.length });
+    setHasStartedTurn(true);
+    toast.info("Prompt submitted to arena");
+    posthog.capture("prompt_sent", {
+      promptLength: inputPrompt.length,
+      modelCount: selectedModelIds.length,
+    });
   };
 
-  const visibleModels = INITIAL_MODELS.filter((m) =>
-    activeModels.includes(m.fullName)
-  );
+  const activeModelsData = selectedModelIds
+    .map((id) => availableModels.find((m) => m.id === id))
+    .filter((m): m is FreeModel => Boolean(m));
 
   return (
-    <AppShell breadcrumb="Arena / Thread 1">
-      <div className="flex h-full flex-col justify-between p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
-        {/* Scrollable Conversation Stream */}
-        <div className="space-y-6 flex-1">
-          {/* User Prompt Message Bubble (Aligned Right as per UI Sketch) */}
-          <div className="flex justify-end">
-            <div className="max-w-2xl rounded-2xl rounded-tr-xs bg-surface-elevated border border-border px-4 py-3 shadow-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-accent block mb-1">
-                You
-              </span>
-              <p className="text-sm font-medium text-foreground leading-relaxed">
-                {userQuery}
+    <AppShell breadcrumb="Arena">
+      <div className="flex min-h-[calc(100vh-3.5rem)] flex-col justify-between p-4 sm:p-6 max-w-5xl mx-auto">
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col justify-center">
+          {!hasStartedTurn ? (
+            /* Clean Minimal Hero State (Matching UI Screenshot) */
+            <div className="text-center space-y-4 my-auto py-12 animate-in fade-in duration-300">
+              <h1 className="font-editorial text-3xl sm:text-5xl text-foreground font-normal tracking-tight">
+                Ask three models at once
+              </h1>
+              <p className="text-xs sm:text-sm text-foreground-muted max-w-xl mx-auto leading-relaxed">
+                One prompt goes to every model you pick. They answer side by side, each with its own real speed and token count, and you decide which one was actually worth it.
               </p>
             </div>
-          </div>
+          ) : (
+            /* Multi-Model Juxtaposed Turn Responses */
+            <div className="space-y-6 pb-6 animate-in fade-in duration-200">
+              {/* User Prompt Message Bubble */}
+              <div className="flex justify-end">
+                <div className="max-w-2xl rounded-2xl rounded-tr-xs bg-surface-elevated border border-border px-4 py-3 shadow-2xs">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-accent block mb-1">
+                    You
+                  </span>
+                  <p className="text-sm font-medium text-foreground leading-relaxed">
+                    {userQuery}
+                  </p>
+                </div>
+              </div>
 
-          {/* Multi-Model Juxtaposed Columns (1 to 3 columns per UI Sketch) */}
-          <div
-            className={`grid gap-4 items-start ${
-              visibleModels.length === 1
-                ? "grid-cols-1"
-                : visibleModels.length === 2
-                ? "grid-cols-1 md:grid-cols-2"
-                : "grid-cols-1 lg:grid-cols-3"
-            }`}
-          >
-            {visibleModels.map((model) => {
-              const isWinner = selectedWinnerId === model.id;
-              const isError = model.status === "error";
+              {/* Models Response Columns */}
+              <div
+                className={`grid gap-4 items-start ${
+                  activeModelsData.length === 1
+                    ? "grid-cols-1"
+                    : activeModelsData.length === 2
+                    ? "grid-cols-1 md:grid-cols-2"
+                    : "grid-cols-1 lg:grid-cols-3"
+                }`}
+              >
+                {activeModelsData.map((model, idx) => {
+                  const isWinner = selectedWinnerId === model.id;
+                  const isError = idx === 2 && activeModelsData.length === 3;
 
-              return (
-                <div
-                  key={model.id}
-                  className={`flex flex-col rounded-lg border transition-all ${
-                    isWinner
-                      ? "border-winner bg-surface-elevated shadow-md ring-1 ring-winner/40"
-                      : isError
-                      ? "border-error-border bg-surface"
-                      : "border-border bg-surface hover:border-border-subtle"
-                  }`}
-                >
-                  {/* Model Column Header */}
-                  <div className="flex items-center justify-between border-b border-border p-3">
-                    <div className="flex items-center gap-2 truncate">
-                      <div
-                        className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold font-mono ${
-                          isWinner
-                            ? "border-winner-border bg-winner-bg text-winner"
-                            : "border-border bg-surface-elevated text-foreground"
-                        }`}
-                      >
-                        {model.initial}
-                      </div>
-                      <div className="flex flex-col truncate">
-                        <span className="text-xs font-semibold truncate text-foreground">
-                          {model.shortName}
-                        </span>
-                        <span className="text-[10px] text-foreground-muted truncate">
-                          {model.fullName.split("/")[0]}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Response Picker Button / Winner Badge */}
-                    {isError ? (
-                      <Badge variant="error" className="text-[10px]">
-                        Timeout
-                      </Badge>
-                    ) : isWinner ? (
-                      <Badge variant="winner" className="flex items-center gap-1 text-[11px]">
-                        <Trophy className="h-3 w-3" /> Winner
-                      </Badge>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2.5 text-xs text-foreground-muted hover:text-accent hover:border-accent"
-                        onClick={() => handleVote(model.id)}
-                      >
-                        Vote Best
-                      </Button>
-                    )}
-                  </div>
-
-                  {/* Response Content Body */}
-                  <div className="p-4 text-xs sm:text-sm font-sans leading-relaxed min-h-[160px] flex-1">
-                    {isError ? (
-                      <div className="flex flex-col items-center justify-center py-6 text-center space-y-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-error-bg text-error">
-                          <AlertCircle className="h-5 w-5" />
+                  return (
+                    <div
+                      key={model.id}
+                      className={`flex flex-col rounded-xl border transition-all ${
+                        isWinner
+                          ? "border-winner bg-surface-elevated shadow-xs ring-1 ring-winner/30"
+                          : isError
+                          ? "border-error-border bg-surface-elevated"
+                          : "border-border bg-surface-elevated hover:border-border-subtle"
+                      }`}
+                    >
+                      {/* Model Header */}
+                      <div className="flex items-center justify-between border-b border-border/70 p-3">
+                        <div className="flex items-center gap-2 truncate">
+                          <div
+                            className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold font-mono ${
+                              isWinner
+                                ? "border-winner-border bg-winner-bg text-winner"
+                                : "border-border bg-surface text-foreground"
+                            }`}
+                          >
+                            {model.initial}
+                          </div>
+                          <div className="flex flex-col truncate">
+                            <span className="text-xs font-semibold truncate text-foreground">
+                              {model.name}
+                            </span>
+                            <span className="text-[10px] text-foreground-muted truncate">
+                              {model.formattedContext}
+                            </span>
+                          </div>
                         </div>
-                        <p className="text-xs text-foreground-muted max-w-xs">
-                          {model.errorMessage}
-                        </p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs border-error-border text-error hover:bg-error-bg"
-                          onClick={() => alert(`Retrying ${model.shortName}...`)}
-                        >
-                          <RotateCcw className="h-3 w-3 mr-1" /> Retry Model
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <p className="text-foreground">{model.content.split("```")[0]}</p>
-                        {model.content.includes("```") && (
-                          <pre className="p-3 rounded bg-background border border-border text-[11px] font-mono overflow-x-auto text-foreground">
-                            {model.content.split("```typescript")[1]?.replace("```", "") ||
-                              model.content}
-                          </pre>
+
+                        {/* Vote Button or Winner Badge */}
+                        {isError ? (
+                          <Badge variant="error" className="text-[10px] py-0">
+                            Timeout
+                          </Badge>
+                        ) : isWinner ? (
+                          <Badge variant="winner" className="flex items-center gap-1 text-[10px] py-0.5">
+                            <Trophy className="h-2.5 w-2.5" /> Winner
+                          </Badge>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-6 px-2 text-[11px] rounded-md text-foreground-muted hover:text-foreground border-border"
+                            onClick={() => handleVote(model.id)}
+                          >
+                            Vote Best
+                          </Button>
                         )}
                       </div>
-                    )}
-                  </div>
 
-                  {/* Metrics Section & Toggle (as in UI Sketch) */}
-                  <div className="border-t border-border">
-                    <button
-                      type="button"
-                      onClick={() => toggleMetrics(model.id)}
-                      className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] text-foreground-muted hover:bg-surface-hover hover:text-foreground transition-colors"
-                    >
-                      <span className="flex items-center gap-1 font-mono">
-                        <Zap className="h-3 w-3 text-accent" /> Metrics
-                      </span>
-                      {showMetrics[model.id] ? (
-                        <ChevronUp className="h-3 w-3" />
-                      ) : (
-                        <ChevronDown className="h-3 w-3" />
-                      )}
-                    </button>
-
-                    {showMetrics[model.id] && !isError && (
-                      <div className="grid grid-cols-4 bg-background/50 border-t border-border text-[10px] p-2 text-center">
-                        <div>
-                          <div className="text-foreground-muted flex items-center justify-center gap-0.5">
-                            <Clock className="h-2.5 w-2.5 text-accent" /> TTFT
+                      {/* Response Body */}
+                      <div className="p-3.5 text-xs font-sans leading-relaxed min-h-[140px] flex-1">
+                        {isError ? (
+                          <div className="flex flex-col items-center justify-center py-6 text-center space-y-2.5">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-error-bg text-error">
+                              <AlertCircle className="h-4 w-4" />
+                            </div>
+                            <p className="text-[11px] text-foreground-muted max-w-xs">
+                              The model provider timed out. The other answers streamed uninterrupted.
+                            </p>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-6 text-[11px] border-error-border text-error hover:bg-error-bg"
+                              onClick={() => toast.info(`Retrying ${model.name}...`)}
+                            >
+                              <RotateCcw className="h-2.5 w-2.5 mr-1" /> Retry
+                            </Button>
                           </div>
-                          <div className="font-mono font-medium mt-0.5">{model.ttftMs}ms</div>
-                        </div>
-                        <div>
-                          <div className="text-foreground-muted flex items-center justify-center gap-0.5">
-                            <Zap className="h-2.5 w-2.5 text-accent" /> Speed
+                        ) : (
+                          <div className="space-y-2">
+                            <p className="text-foreground">
+                              Functional implementation for the requested query:
+                            </p>
+                            <pre className="p-2.5 rounded-lg bg-surface border border-border text-[11px] font-mono overflow-x-auto text-foreground leading-snug">
+{`export const processStream = (
+  items: readonly string[]
+): number => {
+  return items.length * 1000;
+};`}
+                            </pre>
                           </div>
-                          <div className="font-mono font-medium mt-0.5">{model.speedTps} t/s</div>
-                        </div>
-                        <div>
-                          <div className="text-foreground-muted">Tokens</div>
-                          <div className="font-mono font-medium mt-0.5">{model.totalTokens}</div>
-                        </div>
-                        <div>
-                          <div className="text-foreground-muted flex items-center justify-center gap-0.5">
-                            <Coins className="h-2.5 w-2.5" /> Cost
-                          </div>
-                          <div className="font-mono font-medium mt-0.5">{model.cost}</div>
-                        </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+
+                      {/* Collapsible Metrics */}
+                      <div className="border-t border-border/70">
+                        <button
+                          type="button"
+                          onClick={() => toggleMetrics(model.id)}
+                          className="w-full flex items-center justify-between px-3 py-1 text-[10px] text-foreground-muted hover:bg-surface transition-colors"
+                        >
+                          <span className="flex items-center gap-1 font-mono">
+                            <Zap className="h-2.5 w-2.5 text-accent" /> Metrics
+                          </span>
+                          {showMetrics[model.id] ? (
+                            <ChevronUp className="h-2.5 w-2.5" />
+                          ) : (
+                            <ChevronDown className="h-2.5 w-2.5" />
+                          )}
+                        </button>
+
+                        {showMetrics[model.id] && !isError && (
+                          <div className="grid grid-cols-4 bg-surface border-t border-border/50 text-[10px] p-2 text-center font-mono">
+                            <div>
+                              <div className="text-foreground-muted">TTFT</div>
+                              <div className="font-medium mt-0.5">{idx === 0 ? "142ms" : "98ms"}</div>
+                            </div>
+                            <div>
+                              <div className="text-foreground-muted">Speed</div>
+                              <div className="font-medium mt-0.5">{idx === 0 ? "78 t/s" : "94 t/s"}</div>
+                            </div>
+                            <div>
+                              <div className="text-foreground-muted">Tokens</div>
+                              <div className="font-medium mt-0.5">328</div>
+                            </div>
+                            <div>
+                              <div className="text-foreground-muted">Cost</div>
+                              <div className="font-medium mt-0.5">{model.pricing.prompt}</div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Docked Prompt Input Box (Matching UI Sketch) */}
-        <div className="sticky bottom-0 z-20 rounded-xl border border-border bg-surface p-3 sm:p-4 shadow-lg">
-          <form onSubmit={handleSendPrompt} className="space-y-3">
-            <textarea
-              rows={2}
-              value={inputPrompt}
-              onChange={(e) => setInputPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendPrompt(e);
+        {/* Docked Prompt Input Box (Matching UI Screenshot) */}
+        <div className="sticky bottom-4 z-20 space-y-2 pt-4">
+          <div className="rounded-2xl border border-border bg-surface-elevated p-3.5 sm:p-4 shadow-sm">
+            <form onSubmit={handleSendPrompt} className="space-y-3">
+              <textarea
+                rows={2}
+                value={inputPrompt}
+                onChange={(e) => setInputPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendPrompt(e);
+                  }
+                }}
+                placeholder={
+                  isSignedIn
+                    ? "Ask anything. Enter to send, shift + enter for a new line."
+                    : "Sign in using Clerk to prompt models in the arena..."
                 }
-              }}
-              placeholder="Ask anything. Enter to send, Shift + Enter for a new line..."
-              className="w-full resize-none bg-transparent p-0 text-sm placeholder:text-foreground-muted focus:border-0 focus-visible:outline-none focus-visible:ring-0"
-            />
+                disabled={!isSignedIn}
+                className="w-full resize-none border-0 bg-transparent p-0 text-xs sm:text-sm placeholder:text-foreground-muted/70 focus:outline-none focus-visible:ring-0 disabled:opacity-50"
+              />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/50">
-              {/* Model Selection Chips & Add Model Button */}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs border-dashed text-accent border-accent/40 hover:border-accent hover:bg-accent/10 flex items-center gap-1 font-semibold"
-                  onClick={() => alert("Model catalog popover will connect in Feature 5.")}
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>Add Model</span>
-                </Button>
-
-                {activeModels.map((model) => (
-                  <div
-                    key={model}
-                    className="flex items-center gap-1 rounded-md border border-border bg-surface-elevated px-2 py-1 text-[11px] font-mono"
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                    <span className="truncate max-w-[140px]">
-                      {model.split("/")[1] || model}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveModel(model)}
-                      className="text-foreground-muted hover:text-error ml-1 p-0.5 rounded focus:outline-none"
-                      aria-label={`Remove ${model}`}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40">
+                {/* Model Selection Chips & Change Models Pill */}
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  {activeModelsData.map((model) => (
+                    <div
+                      key={model.id}
+                      className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-sans text-foreground"
                     >
-                      <X className="h-2.5 w-2.5" />
-                    </button>
-                  </div>
-                ))}
+                      <span className="truncate max-w-[130px]">
+                        {model.name.split(":")[1]?.trim() || model.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeModel(model.id)}
+                        className="text-foreground-muted hover:text-error ml-0.5 rounded-full p-0.5 focus:outline-none"
+                        aria-label={`Remove ${model.name}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPickerOpen(true)}
+                    className="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-surface-hover transition-colors"
+                  >
+                    Change models
+                  </button>
+                </div>
+
+                {/* Submit Arrow Button */}
+                {isSignedIn ? (
+                  <button
+                    type="submit"
+                    disabled={!inputPrompt.trim()}
+                    className="h-8 w-8 rounded-full bg-accent text-accent-foreground flex items-center justify-center hover:opacity-90 disabled:opacity-40 transition-opacity shadow-2xs shrink-0"
+                    aria-label="Send prompt"
+                  >
+                    <ArrowUp className="h-4 w-4 stroke-[2.5]" />
+                  </button>
+                ) : (
+                  <SignInButton mode="modal">
+                    <Button size="sm" className="text-xs h-7 px-3 rounded-full font-medium flex items-center gap-1.5">
+                      <LogIn className="h-3 w-3" />
+                      <span>Sign In</span>
+                    </Button>
+                  </SignInButton>
+                )}
               </div>
-              {/* Submit Button */}
-              <Button
-                type="submit"
-                size="sm"
-                className="h-8 w-8 rounded-full p-0 flex items-center justify-center shadow-xs"
-                disabled={!inputPrompt.trim()}
-                aria-label="Send Prompt"
-              >
-                <ArrowUp className="h-4 w-4" />
-              </Button>
-            </div>
-          </form>
+            </form>
+          </div>
+
+          {/* Subtitle Line Underneath Prompt Box */}
+          <p className="text-center text-[11px] text-foreground-muted">
+            One to three models at a time. Every one of them is free.
+          </p>
         </div>
       </div>
+
+      {/* Model Picker Modal */}
+      <ModelPickerDialog
+        isOpen={isPickerOpen}
+        onClose={() => setIsPickerOpen(false)}
+        availableModels={availableModels}
+        selectedModelIds={selectedModelIds}
+        onToggleModel={toggleModelSelection}
+      />
     </AppShell>
   );
 }

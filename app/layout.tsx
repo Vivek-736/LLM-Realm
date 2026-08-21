@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Roboto_Condensed } from "next/font/google";
+import { ClerkProvider } from "@clerk/nextjs";
+import { UserSync } from "@/features/auth/components/user-sync";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 const robotoCondensed = Roboto_Condensed({
@@ -17,10 +20,29 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <html lang="en" className={`${robotoCondensed.className} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">{children}</body>
-    </html>
+    <ClerkProvider
+      appearance={{
+        layout: {
+          unsafe_disableDevelopmentModeWarnings: true,
+        },
+      }}
+    >
+      <html
+        lang="en"
+        className={`${robotoCondensed.className} h-full antialiased`}
+      >
+        <body className="flex min-h-full flex-col">
+          <UserSync />
+          {children}
+          <Toaster richColors position="top-right" />
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }

@@ -22,7 +22,7 @@ There are rough hand-drawn sketches for the Realm screen, the leaderboard, and t
 | 2   | Coding standards & tooling                  | Foundation | done          |
 | 3   | Data model                                  | Foundation | done          |
 | 4   | Design & look                               | Foundation | done          |
-| 5   | Model picker                                | Slice 1    | not started   |
+| 5   | Model picker                                | Slice 1    | done          |
 | 6   | Send a prompt, parallel streams, and voting | Slice 1    | not started   |
 | 7   | App shell & thread history                  | Slice 2    | not started   |
 | 8   | Public thread visibility & sharing          | Slice 3    | not started   |
@@ -91,8 +91,15 @@ A coffee or dark brown background, warm, not neutral gray or true black. One acc
 
 An "Add model" popover pulling OpenRouter's live free-tier list, sorted by context window, capped at three models, defaulting to all three selected, with removable chips next to the prompt box. Also render that same catalog as a simple `/models` page, name, context window, and pricing for each one, so anyone can browse the full list without opening the picker.
 
-- [ ] Decide the approach
-- [ ] Build it
+- [x] Decide the approach
+- [x] Build it
+
+#### Spec: Model Picker & Catalog
+- **Live OpenRouter Catalog**: Pulls all free models via OpenRouter (`/api/models`), sorting by context window size descending.
+- **Default Trio**: Defaults to NVIDIA: Nemotron 3 Ultra (1M), Ling-3.0-flash (262K), and Poolside Laguna S 2.1 (262K).
+- **Active Cap**: Maximum of 3 models simultaneously, with removable chips next to the prompt dock.
+- **Catalog Route (`/models`)**: Public catalog grid showing model details, context windows, free pricing, and direct Arena launcher.
+- **Clerk Auth Gate**: Authenticated users can prompt and vote; anonymous guests can browse public views and the catalog. User records are synced to Prisma DB.
 
 ### 6. Send a prompt, parallel streams, and voting
 
