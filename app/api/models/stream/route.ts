@@ -5,18 +5,24 @@ import { getPostHogServer } from "@/lib/posthog-server";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const startTime = Date.now();
+  
   let firstTokenTime: number | null = null;
   let accumulatedText = "";
   let tokenCount = 0;
 
   try {
-    // 1. Arcjet Rate Limit & Injection Shield (Safe in all runtimes)
+    const { userId } = await auth();
+
+    // 1. Arcjet Rate Limit & Injection Shield
     if (aj) {
       try {
-        const decision = await aj.protect(req, { requested: 1 });
+        const decision = await aj.protect(req, {
+          requested: 1,
+        });
         if (decision.isDenied()) {
           if (decision.reason.isRateLimit()) {
             return new Response(
@@ -42,7 +48,7 @@ export async function POST(req: NextRequest) {
           );
         }
       } catch (arcjetErr) {
-        console.warn("Arcjet warning:", arcjetErr);
+        console.warn("Arcjet check bypassed due to internal error:", arcjetErr);
       }
     }
 
@@ -57,11 +63,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { userId } = await auth();
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
+      console.error("Missing OPENROUTER_API_KEY environment variable in production");
       return new Response(
-        JSON.stringify({ error: "OpenRouter API key is not configured on server." }),
+        JSON.stringify({ error: "OPENROUTER_API_KEY is not configured in Vercel environment variables." }),
         { status: 500, headers: { "Content-Type": "application/json" } }
       );
     }
@@ -81,13 +87,15 @@ export async function POST(req: NextRequest) {
       { role: "user", content: prompt.trim() },
     ];
 
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://llm-realm.vercel.app";
+
     // 4. Dispatch Stream to OpenRouter
     const openRouterRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
-        "HTTP-Referer": "https://llm-realm.vercel.app",
+        "HTTP-Referer": appUrl,
         "X-Title": "LLM Realm",
       },
       body: JSON.stringify({
@@ -101,12 +109,15 @@ export async function POST(req: NextRequest) {
       const errorText = await openRouterRes.text();
       console.error(`OpenRouter error for ${modelId} (${openRouterRes.status}):`, errorText);
       let humanMsg = "The model provider encountered a temporary issue. Please retry.";
-      if (openRouterRes.status === 429) {
-        humanMsg = "Free tier rate limit reached for this model. Try again in a few seconds.";
-      } else if (openRouterRes.status === 404) {
-        humanMsg = "This free model is currently offline or undergoing maintenance.";
-      } else if (openRouterRes.status === 401) {
-        humanMsg = "Invalid API authorization on server.";
+      try {
+        const parsed = JSON.parse(errorText);
+        humanMsg = parsed.error?.message || parsed.message || humanMsg;
+      } catch {
+        if (openRouterRes.status === 429) {
+          humanMsg = "Rate limit reached for this free model. Try again in a few seconds.";
+        } else if (openRouterRes.status === 404) {
+          humanMsg = "This free model is currently unavailable on OpenRouter.";
+        }
       }
 
       // Track failure in PostHog
