@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { aj } from "@/lib/arcjet";
-import { prisma } from "@/lib/prisma";
 import { getPostHogServer } from "@/lib/posthog-server";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -13,31 +13,37 @@ export async function POST(req: NextRequest) {
   let tokenCount = 0;
 
   try {
-    // 1. Arcjet Rate Limit & Injection Shield
-    const decision = await aj.protect(req, { requested: 1 });
-    if (decision.isDenied()) {
-      if (decision.reason.isRateLimit()) {
-        return new Response(
-          JSON.stringify({ error: "Rate limit reached. Please wait a moment before sending more prompts." }),
-          { status: 429, headers: { "Content-Type": "application/json" } }
-        );
+    // 1. Arcjet Rate Limit & Injection Shield (Safe in all runtimes)
+    if (aj) {
+      try {
+        const decision = await aj.protect(req, { requested: 1 });
+        if (decision.isDenied()) {
+          if (decision.reason.isRateLimit()) {
+            return new Response(
+              JSON.stringify({ error: "Rate limit reached. Please wait a moment before sending more prompts." }),
+              { status: 429, headers: { "Content-Type": "application/json" } }
+            );
+          }
+          if (decision.reason.isBot()) {
+            return new Response(
+              JSON.stringify({ error: "Automated bot traffic detected." }),
+              { status: 403, headers: { "Content-Type": "application/json" } }
+            );
+          }
+          if (decision.reason.isShield()) {
+            return new Response(
+              JSON.stringify({ error: "Prompt was flagged by security shield." }),
+              { status: 400, headers: { "Content-Type": "application/json" } }
+            );
+          }
+          return new Response(
+            JSON.stringify({ error: "Request blocked by security guard." }),
+            { status: 403, headers: { "Content-Type": "application/json" } }
+          );
+        }
+      } catch (arcjetErr) {
+        console.warn("Arcjet warning:", arcjetErr);
       }
-      if (decision.reason.isBot()) {
-        return new Response(
-          JSON.stringify({ error: "Automated bot traffic detected." }),
-          { status: 403, headers: { "Content-Type": "application/json" } }
-        );
-      }
-      if (decision.reason.isShield()) {
-        return new Response(
-          JSON.stringify({ error: "Prompt was flagged by security shield." }),
-          { status: 400, headers: { "Content-Type": "application/json" } }
-        );
-      }
-      return new Response(
-        JSON.stringify({ error: "Request blocked by security guard." }),
-        { status: 403, headers: { "Content-Type": "application/json" } }
-      );
     }
 
     // 2. Parse Request Body
@@ -60,10 +66,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Format Conversation Messages
+    // 3. Clean and format message history
+    const validMessages = Array.isArray(messages)
+      ? messages
+          .filter((m: { role?: string; content?: string }) => m && typeof m.content === "string" && m.content.trim())
+          .map((m: { role?: string; content: string }) => ({
+            role: m.role === "assistant" ? "assistant" : "user",
+            content: m.content.trim(),
+          }))
+      : [];
+
     const conversationMessages = [
-      ...messages,
-      { role: "user", content: prompt },
+      ...validMessages,
+      { role: "user", content: prompt.trim() },
     ];
 
     // 4. Dispatch Stream to OpenRouter
@@ -72,7 +87,7 @@ export async function POST(req: NextRequest) {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
-        "HTTP-Referer": "https://llmrealm.app",
+        "HTTP-Referer": "https://llm-realm.vercel.app",
         "X-Title": "LLM Realm",
       },
       body: JSON.stringify({
@@ -84,12 +99,14 @@ export async function POST(req: NextRequest) {
 
     if (!openRouterRes.ok) {
       const errorText = await openRouterRes.text();
-      console.error(`OpenRouter error for ${modelId}:`, errorText);
+      console.error(`OpenRouter error for ${modelId} (${openRouterRes.status}):`, errorText);
       let humanMsg = "The model provider encountered a temporary issue. Please retry.";
       if (openRouterRes.status === 429) {
         humanMsg = "Free tier rate limit reached for this model. Try again in a few seconds.";
       } else if (openRouterRes.status === 404) {
         humanMsg = "This free model is currently offline or undergoing maintenance.";
+      } else if (openRouterRes.status === 401) {
+        humanMsg = "Invalid API authorization on server.";
       }
 
       // Track failure in PostHog
@@ -179,7 +196,7 @@ export async function POST(req: NextRequest) {
           const tokensPerSec = Number((tokenCount / totalDurationSec).toFixed(1));
 
           // 6. Persist to Prisma DB if turnId is provided
-          if (turnId) {
+          if (turnId && !turnId.startsWith("temp_")) {
             try {
               await prisma.modelMessage.create({
                 data: {
