@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description:
     "LLM Realm is a new dimension of intelligence with a lucid comparsion of the Free to use LLMS and their performances while juxtaposed with each other.",
   icons: {
-    icon: "/favicon.png",
+    icon: "/logo.svg",
   },
 };
 
