@@ -23,10 +23,10 @@ There are rough hand-drawn sketches for the Realm screen, the leaderboard, and t
 | 3   | Data model                                  | Foundation | done          |
 | 4   | Design & look                               | Foundation | done          |
 | 5   | Model picker                                | Slice 1    | done          |
-| 6   | Send a prompt, parallel streams, and voting | Slice 1    | not started   |
-| 7   | App shell & thread history                  | Slice 2    | not started   |
-| 8   | Public thread visibility & sharing          | Slice 3    | not started   |
-| 9   | Leaderboard: global & personal              | Slice 4    | not started   |
+| 6   | Send a prompt, parallel streams, and voting | Slice 1    | done          |
+| 7   | App shell & thread history                  | Slice 2    | done          |
+| 8   | Public thread visibility & sharing          | Slice 3    | done          |
+| 9   | Leaderboard: global & personal              | Slice 4    | done          |
 
 ## Foundation
 
@@ -109,8 +109,15 @@ Arcjet sits in front of this endpoint before any model is ever called: rate limi
 
 Every prompt sent, every answer finishing, and every vote cast should be tracked as a real PostHog event, so there's an honest funnel from prompt to answer to vote. A model failing should also be logged properly on the server, not just shown to the user and forgotten. Separately from that funnel, every actual model call should also be wrapped so PostHog captures its own real tokens, cost, and latency per call, that's PostHog's own LLM analytics, not the same thing as the funnel events or the numbers already shown on the response card.
 
-- [ ] Decide the approach
-- [ ] Build it
+- [x] Decide the approach
+- [x] Build it
+
+#### Spec: Parallel Streams & Voting
+- **Independent Streaming (`/api/models/stream`)**: Dispatches up to 3 isolated parallel SSE streams to OpenRouter gateway. One model failing never disrupts other streams.
+- **Arcjet Security**: Enforces shield against prompt injection, bot detection, and token bucket rate limits before OpenRouter gateway.
+- **Real-Time Telemetry**: Real measured TTFT (ms), throughput (tokens/sec), and token counts. Cost is honestly displayed as `$0.0000`.
+- **Voting Logic (`/api/votes`)**: Voting unlocks only when 2 or more models finish in a turn. Vote is persisted in Prisma (`prisma.vote.upsert`) and tracked in PostHog.
+- **Data Persistence**: Thread, Turn, and ModelMessage rows saved to Prisma Postgres.
 
 ## Slice 2: App shell & thread history
 
@@ -118,8 +125,13 @@ Every prompt sent, every answer finishing, and every vote cast should be tracked
 
 The frame everything else sits inside: a top bar and sidebar that stay in place while the page scrolls, the thread's name, and each model's win record shown right there (shrinking down to a small dot and number if it gets crowded). The sidebar lists a signed-in user's own past threads so the tool actually feels usable across visits, not just in one sitting.
 
-- [ ] Decide the approach
-- [ ] Build it
+- [x] Decide the approach
+- [x] Build it
+
+#### Spec: App Shell & Thread History
+- **Sidebar Integration**: Dynamically loads threads via `/api/threads` grouped into Today, This week, and Earlier with turn count indicators.
+- **Navigation & Mobile**: Smooth sliding collapse/expand across viewports.
+- **Top Bar**: Minimal breadcrumb, model win rates for the thread, and clean status badges.
 
 ## Slice 3: Public visibility & sharing
 
@@ -127,8 +139,13 @@ The frame everything else sits inside: a top bar and sidebar that stay in place 
 
 Anyone should be able to open a thread's link and see it, without an account, that's what actually makes it shareable. Only sending a prompt and voting need sign-in. A made-up or deleted thread just shows a plain not-found page either way. The thread's real owner sees everything everyone else sees, plus the ability to actually use it.
 
-- [ ] Decide the approach
-- [ ] Build it
+- [x] Decide the approach
+- [x] Build it
+
+#### Spec: Public Thread Visibility & Sharing
+- **Public Route (`/threads/[id]`)**: Anyone can view complete multi-turn thread history, responses, winner badges, and metrics.
+- **Owner Continuation**: Authenticated owner can prompt further turns in the thread.
+- **Share Action**: Copies the canonical thread URL to clipboard with toast confirmation.
 
 ## Slice 4: Leaderboard
 
@@ -136,8 +153,13 @@ Anyone should be able to open a thread's link and see it, without an account, th
 
 Two leaderboards from the same votes, one for everyone, one just for the signed-in user. Each row's win rate is the big, bold number, in the accent color, with a small bar next to it, always written as "won 4 of 5," never a bare percentage or a made-up score. Smaller, quieter numbers underneath for average speed and time-to-first-token, each clearly labeled. No cost or "cheapest" stat, every model is free, so that number never means anything here. First place gets a subtle highlight, nobody else does.
 
-- [ ] Decide the approach
-- [ ] Build it
+- [x] Decide the approach
+- [x] Build it
+
+#### Spec: Leaderboard
+- **Global & Personal Tabs**: Segmented tab control to switch between platform-wide votes and private user votes.
+- **Metrics Computation (`/api/leaderboard`)**: Real aggregate win rates written as "won X of Y", win rate progress bars, average TTFT (ms), and average tokens/sec.
+- **Leader Highlight**: #1 ranked model highlighted with subtle badge.
 
 ## Not doing right now
 
