@@ -12,11 +12,11 @@ interface AppShellProps {
 
 export function AppShell({ children, breadcrumb = "Arena / Thread 1" }: AppShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">("light");
 
   useEffect(() => {
-    // Check initial theme from document or default to dark
-    const currentTheme = document.documentElement.classList.contains("light") ? "light" : "dark";
+    // Check initial theme from document or default to light
+    const currentTheme = document.documentElement.classList.contains("dark") ? "dark" : "light";
     setTheme(currentTheme);
   }, []);
 

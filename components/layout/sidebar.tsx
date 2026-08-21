@@ -4,15 +4,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Swords,
-  Trophy,
+  SignedIn,
+  SignedOut,
+  SignInButton,
+  UserButton,
+  useUser,
+} from "@clerk/nextjs";
+import {
+  Layers,
+  BarChart2,
   Cpu,
   Plus,
-  MessageSquare,
   Sun,
   Moon,
-  User,
   PanelLeftClose,
+  MessageSquareDashed,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -24,25 +30,21 @@ interface SidebarProps {
   onToggleTheme: () => void;
 }
 
-interface ThreadItem {
-  readonly id: string;
-  readonly title: string;
-  readonly createdAt: string;
-}
-
-const DEMO_THREADS: readonly ThreadItem[] = [
-  { id: "thread-1", title: "Throughput calculation algorithm", createdAt: "Just now" },
-  { id: "thread-2", title: "Python vs Rust async benchmarks", createdAt: "2 hours ago" },
-  { id: "thread-3", title: "Explain quantum annealing simply", createdAt: "Yesterday" },
-  { id: "thread-4", title: "PostgreSQL index optimization", createdAt: "3 days ago" },
-];
-
 export function Sidebar({ isOpen, onToggle, theme, onToggleTheme }: SidebarProps) {
   const pathname = usePathname();
+  const { user } = useUser();
+
+  const displayName =
+    user?.fullName ||
+    user?.firstName ||
+    user?.username ||
+    user?.primaryEmailAddress?.emailAddress?.split("@")[0] ||
+    "Signed In";
+  const displayEmail = user?.primaryEmailAddress?.emailAddress || "";
 
   const navItems = [
-    { label: "Arena", href: "/", icon: Swords },
-    { label: "Leaderboard", href: "/leaderboard", icon: Trophy },
+    { label: "Arena", href: "/", icon: Layers },
+    { label: "Leaderboard", href: "/leaderboard", icon: BarChart2 },
     { label: "Models", href: "/models", icon: Cpu },
   ] as const;
 
@@ -51,7 +53,7 @@ export function Sidebar({ isOpen, onToggle, theme, onToggleTheme }: SidebarProps
       {/* Mobile Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs lg:hidden"
           onClick={onToggle}
           aria-hidden="true"
         />
@@ -60,131 +62,164 @@ export function Sidebar({ isOpen, onToggle, theme, onToggleTheme }: SidebarProps
       {/* Sidebar Container */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-surface transition-transform duration-200 ease-in-out lg:static lg:translate-x-0",
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-border bg-surface transition-all duration-200 ease-in-out lg:static shrink-0 overflow-hidden",
+          isOpen
+            ? "w-64 translate-x-0 opacity-100"
+            : "w-0 -translate-x-full lg:translate-x-0 opacity-0 border-r-0 pointer-events-none"
         )}
       >
-        {/* Header / Brand */}
-        <div className="flex h-14 items-center justify-between border-b border-border px-4">
-          <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full overflow-hidden bg-white border border-border shrink-0 shadow-xs">
-              <Image
-                src="/logo.svg"
-                alt="LLM Realm Logo"
-                width={28}
-                height={28}
-                className="h-6 w-6 object-contain"
-              />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-bold uppercase tracking-wider text-foreground group-hover:text-accent transition-colors">
+        <div className="w-64 flex flex-col h-full flex-1 min-h-0">
+          {/* Header / Brand */}
+          <div className="flex h-14 items-center justify-between px-5 pt-3">
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full overflow-hidden bg-surface-elevated border border-border shrink-0 shadow-2xs">
+                <Image
+                  src="/logo.svg"
+                  alt="LLM Realm Logo"
+                  width={24}
+                  height={24}
+                  className="h-5 w-5 object-contain"
+                />
+              </div>
+              <span className="font-editorial text-lg font-medium text-foreground tracking-tight group-hover:opacity-80 transition-opacity">
                 LLM Realm
               </span>
-              <span className="text-[10px] text-foreground-muted">Intelligence Juxtaposed</span>
-            </div>
-          </Link>
-          <button
-            type="button"
-            onClick={onToggle}
-            className="rounded p-1 text-foreground-muted hover:bg-surface-hover hover:text-foreground lg:hidden"
-            aria-label="Close sidebar"
-          >
-            <PanelLeftClose className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Primary Navigation */}
-        <div className="p-3 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 text-xs font-medium transition-colors",
-                  isActive
-                    ? "bg-accent/15 text-accent font-semibold border border-accent/25"
-                    : "text-foreground-muted hover:bg-surface-hover hover:text-foreground"
-                )}
-              >
-                <Icon className={cn("h-4 w-4", isActive ? "text-accent" : "text-foreground-muted")} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Divider */}
-        <div className="mx-3 border-t border-border" />
-
-        {/* Threads Section */}
-        <div className="flex flex-1 flex-col overflow-hidden px-3 pt-4">
-          <div className="flex items-center justify-between px-1 pb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
-              Your Threads
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-[11px] text-accent hover:bg-accent/10 hover:text-accent flex items-center gap-1 font-semibold"
-              onClick={() => {
-                window.location.href = "/";
-              }}
+            </Link>
+            <button
+              type="button"
+              onClick={onToggle}
+              className="rounded p-1 text-foreground-muted hover:bg-surface-hover hover:text-foreground lg:hidden"
+              aria-label="Close sidebar"
             >
-              <Plus className="h-3 w-3" />
-              <span>New</span>
-            </Button>
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
           </div>
 
-          {/* Thread List */}
-          <div className="flex-1 overflow-y-auto space-y-1 pr-1">
-            {DEMO_THREADS.map((thread, index) => {
-              const isActive = index === 0;
+          {/* Primary Navigation with Subtle Tinge */}
+          <div className="px-3 py-3 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = pathname === item.href;
               return (
-                <button
-                  key={thread.id}
-                  type="button"
+                <Link
+                  key={item.href}
+                  href={item.href}
                   className={cn(
-                    "w-full text-left rounded-md px-2.5 py-2 text-xs transition-colors flex items-start gap-2 group",
+                    "flex items-center gap-3 rounded-lg px-3 py-2 text-xs transition-colors",
                     isActive
-                      ? "bg-surface-elevated text-foreground border border-border"
-                      : "text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                      ? "bg-surface-hover text-foreground font-semibold shadow-2xs"
+                      : "text-foreground-muted hover:bg-surface-hover/60 hover:text-foreground font-normal"
                   )}
                 >
-                  <MessageSquare className="h-3.5 w-3.5 mt-0.5 shrink-0 text-foreground-muted group-hover:text-accent" />
-                  <div className="flex-1 truncate">
-                    <p className="truncate font-medium">{thread.title}</p>
-                    <span className="text-[10px] text-foreground-muted/70">{thread.createdAt}</span>
-                  </div>
-                </button>
+                  <Icon className={cn("h-4 w-4 stroke-[1.75]", isActive ? "text-foreground" : "text-foreground-muted")} />
+                  <span>{item.label}</span>
+                </Link>
               );
             })}
           </div>
-        </div>
 
-        {/* Bottom User Profile & Theme Controls */}
-        <div className="border-t border-border p-3 bg-surface-elevated/40 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 truncate">
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-accent/20 border border-accent/40 text-accent">
-              <User className="h-4 w-4" />
+          {/* Threads Section */}
+          <div className="flex flex-1 flex-col overflow-hidden px-3 pt-3">
+            <div className="flex items-center justify-between px-2 pb-2">
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-foreground-muted/90">
+                YOUR THREADS
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-5 px-1.5 text-[11px] text-foreground-muted hover:text-foreground hover:bg-surface-hover flex items-center gap-1 font-medium"
+                onClick={() => {
+                  window.location.href = "/";
+                }}
+              >
+                <Plus className="h-3 w-3" />
+                <span>New</span>
+              </Button>
             </div>
-            <div className="flex flex-col truncate">
-              <span className="truncate text-xs font-semibold text-foreground">Free Tier Explorer</span>
-              <span className="text-[10px] text-foreground-muted">3 Models Cap</span>
+
+            {/* Dynamic Thread Container / Empty States */}
+            <div className="flex-1 flex flex-col justify-center overflow-y-auto px-2 text-xs">
+              <SignedOut>
+                <div className="flex flex-col items-center justify-center p-4 text-center space-y-2.5 rounded-xl border border-dashed border-border/80 bg-surface-elevated/40">
+                  <MessageSquareDashed className="h-5 w-5 text-foreground-muted/60" />
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-foreground">
+                      Sign in to see threads
+                    </p>
+                    <p className="text-[11px] text-foreground-muted leading-relaxed">
+                      Your multi-model chats and saved arenas will appear here.
+                    </p>
+                  </div>
+                  <SignInButton mode="modal">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-6 text-[11px] px-3 rounded-full border-border hover:bg-surface-hover text-foreground font-medium"
+                    >
+                      Sign In
+                    </Button>
+                  </SignInButton>
+                </div>
+              </SignedOut>
+
+              <SignedIn>
+                <div className="flex flex-col items-center justify-center p-4 text-center space-y-1.5 rounded-xl border border-dashed border-border/70 bg-surface-elevated/30">
+                  <MessageSquareDashed className="h-5 w-5 text-foreground-muted/60" />
+                  <p className="text-xs font-medium text-foreground">
+                    No chat history yet
+                  </p>
+                  <p className="text-[11px] text-foreground-muted leading-relaxed">
+                    Send a prompt in the arena to start and save your thread history here.
+                  </p>
+                </div>
+              </SignedIn>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-foreground-muted hover:bg-surface-hover hover:text-accent transition-colors"
-            title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
-            aria-label="Toggle theme"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4 text-accent" /> : <Moon className="h-4 w-4 text-accent" />}
-          </button>
+          {/* Bottom User Profile & Theme Controls */}
+          <div className="border-t border-border/80 p-3 bg-surface flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <SignedIn>
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <UserButton
+                    afterSignOutUrl="/"
+                    appearance={{
+                      elements: {
+                        userButtonAvatarBox: "h-7 w-7",
+                      },
+                    }}
+                  />
+                  <div className="flex flex-col truncate min-w-0 flex-1">
+                    <span className="truncate text-xs font-semibold text-foreground">
+                      {displayName}
+                    </span>
+                    {displayEmail && (
+                      <span className="truncate text-[10px] text-foreground-muted">
+                        {displayEmail}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </SignedIn>
+              <SignedOut>
+                <SignInButton mode="modal">
+                  <Button variant="outline" size="sm" className="h-7 text-xs px-2.5 font-medium border-border hover:bg-surface-hover text-foreground">
+                    Sign In
+                  </Button>
+                </SignInButton>
+              </SignedOut>
+            </div>
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-muted hover:bg-surface-hover hover:text-foreground transition-colors shrink-0 shadow-2xs"
+              title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
+              aria-label="Toggle theme"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4 text-accent" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </aside>
     </>

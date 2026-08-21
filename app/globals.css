@@ -1,72 +1,75 @@
 @import "tailwindcss";
 
 :root {
-  /* Default: Dark Roasted Coffee Mode (LLM Realm primary theme) */
-  --background: #140f0c;
-  --surface: #1d1612;
-  --surface-elevated: #28201a;
-  --surface-hover: #332a22;
-  --foreground: #f5efeb;
-  --foreground-muted: #a89b91;
-  --border: #362b23;
-  --border-subtle: #261e18;
+  /* Default: Subtle Warm Crema / Light Ivory (Clean Editorial Theme) */
+  --background: #fbf9f5;
+  --surface: #f5efea;
+  --surface-elevated: #ffffff;
+  --surface-hover: #ebe3da;
+  --surface-active: #e5dcce;
+  --foreground: #1c1815;
+  --foreground-muted: #786d63;
+  --border: #e8e0d5;
+  --border-subtle: #f0e9df;
 
-  /* Interactive Rust Accent (Brighter & saturated to pop against coffee brown) */
-  --accent: #d95d39;
-  --accent-hover: #e66d48;
-  --accent-active: #bf4f2e;
+  /* Interactive Terracotta Rust Accent */
+  --accent: #b84a2a;
+  --accent-hover: #a13d1f;
+  --accent-active: #8b3217;
   --accent-foreground: #ffffff;
-  --accent-subtle: rgba(217, 93, 57, 0.18);
-  --ring: #d95d39;
+  --accent-subtle: rgba(184, 74, 42, 0.08);
+  --ring: #b84a2a;
 
   /* Winner Green (Strictly for winners) */
-  --winner: #22c55e;
-  --winner-bg: rgba(34, 197, 94, 0.12);
-  --winner-border: rgba(34, 197, 94, 0.35);
+  --winner: #16a34a;
+  --winner-bg: rgba(22, 163, 74, 0.08);
+  --winner-border: rgba(22, 163, 74, 0.3);
 
   /* Error Red (Strictly for errors) */
-  --error: #ef4444;
-  --error-bg: rgba(239, 68, 68, 0.12);
-  --error-border: rgba(239, 68, 68, 0.35);
+  --error: #dc2626;
+  --error-bg: rgba(220, 38, 38, 0.08);
+  --error-border: rgba(220, 38, 38, 0.3);
 
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 }
 
-/* Explicit Light Mode: Warm Crema Parchment */
+/* Explicit Light Mode */
 html.light,
 :root[data-theme="light"] {
-  --background: #f9f6f0;
-  --surface: #ffffff;
-  --surface-elevated: #f3ede2;
-  --surface-hover: #ece4d5;
-  --foreground: #1e1713;
-  --foreground-muted: #73675e;
-  --border: #e4dcd0;
-  --border-subtle: #ede6db;
+  --background: #fbf9f5;
+  --surface: #f5efea;
+  --surface-elevated: #ffffff;
+  --surface-hover: #ebe3da;
+  --surface-active: #e5dcce;
+  --foreground: #1c1815;
+  --foreground-muted: #786d63;
+  --border: #e8e0d5;
+  --border-subtle: #f0e9df;
 
-  --accent: #c44d2b;
-  --accent-hover: #b04323;
-  --accent-active: #99371a;
+  --accent: #b84a2a;
+  --accent-hover: #a13d1f;
+  --accent-active: #8b3217;
   --accent-foreground: #ffffff;
-  --accent-subtle: rgba(196, 77, 43, 0.12);
-  --ring: #c44d2b;
+  --accent-subtle: rgba(184, 74, 42, 0.08);
+  --ring: #b84a2a;
 
   --winner: #16a34a;
-  --winner-bg: rgba(22, 163, 74, 0.1);
-  --winner-border: rgba(22, 163, 74, 0.35);
+  --winner-bg: rgba(22, 163, 74, 0.08);
+  --winner-border: rgba(22, 163, 74, 0.3);
 
   --error: #dc2626;
-  --error-bg: rgba(220, 38, 38, 0.1);
-  --error-border: rgba(220, 38, 38, 0.35);
+  --error-bg: rgba(220, 38, 38, 0.08);
+  --error-border: rgba(220, 38, 38, 0.3);
 }
 
-/* Explicit Dark Mode */
+/* Explicit Dark Mode: Roasted Coffee */
 html.dark,
 :root[data-theme="dark"] {
   --background: #140f0c;
   --surface: #1d1612;
   --surface-elevated: #28201a;
   --surface-hover: #332a22;
+  --surface-active: #3d3329;
   --foreground: #f5efeb;
   --foreground-muted: #a89b91;
   --border: #362b23;
@@ -76,7 +79,7 @@ html.dark,
   --accent-hover: #e66d48;
   --accent-active: #bf4f2e;
   --accent-foreground: #ffffff;
-  --accent-subtle: rgba(217, 93, 57, 0.18);
+  --accent-subtle: rgba(217, 93, 57, 0.15);
   --ring: #d95d39;
 
   --winner: #22c55e;
@@ -93,6 +96,7 @@ html.dark,
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
   --color-foreground: var(--foreground);
   --color-foreground-muted: var(--foreground-muted);
   --color-border: var(--border);
@@ -113,7 +117,11 @@ html.dark,
   --color-error-bg: var(--error-bg);
   --color-error-border: var(--error-border);
 
-  --font-sans: var(--font-roboto-condensed), sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
 body {
@@ -122,6 +130,11 @@ body {
   font-family: var(--font-roboto-condensed), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
   letter-spacing: -0.01em;
+}
+
+/* Editorial Headline font style for clean elegance */
+.font-editorial {
+  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
 }
 
 /* Accessibility Focus Outline for interactive elements */
@@ -141,7 +154,7 @@ textarea:focus-visible {
 
 /* Common reusable card container */
 .realm-card {
-  background-color: var(--surface);
+  background-color: var(--surface-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
@@ -150,6 +163,7 @@ textarea:focus-visible {
   background-color: var(--surface-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
 /* Win rate indicator */
@@ -159,10 +173,9 @@ textarea:focus-visible {
   border-radius: 9999px;
 }
 
-/* Sleek Almost-Transparent Scrollbar */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(160, 140, 130, 0.18) transparent;
+  scrollbar-color: rgba(140, 120, 110, 0.15) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -175,11 +188,11 @@ textarea:focus-visible {
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: rgba(160, 140, 130, 0.18);
+  background-color: rgba(140, 120, 110, 0.15);
   border-radius: 9999px;
   transition: background-color 0.2s ease;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(160, 140, 130, 0.35);
+  background-color: rgba(140, 120, 110, 0.3);
 }
