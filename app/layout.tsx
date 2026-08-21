@@ -10,21 +10,17 @@ const robotoCondensed = Roboto_Condensed({
 
 export const metadata: Metadata = {
   title: "LLM Realm - Intelligence Juxtaposed",
-  description: "LLM Realm is a new dimension of intelligence with a lucid comparsion of the Free to use LLMS and their performances while juxtaposed with each other.",
+  description:
+    "LLM Realm is a new dimension of intelligence with a lucid comparsion of the Free to use LLMS and their performances while juxtaposed with each other.",
   icons: {
-    icon: "/favicon.png"
-  }
+    icon: "/favicon.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${robotoCondensed.className} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
-        {children}
-      </body>
+    <html lang="en" className={`${robotoCondensed.className} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

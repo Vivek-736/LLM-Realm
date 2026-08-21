@@ -16,17 +16,17 @@ There are rough hand-drawn sketches for the Realm screen, the leaderboard, and t
 
 ## At a glance
 
-| #   | Feature                                     | Phase      | Status      |
-| --- | ------------------------------------------- | ---------- | ----------- |
+| #   | Feature                                     | Phase      | Status        |
+| --- | ------------------------------------------- | ---------- | ------------- |
 | 1   | Connecting to a model                       | Foundation | spec complete |
-| 2   | Coding standards & tooling                  | Foundation | not started |
-| 3   | Data model                                  | Foundation | done        |
-| 4   | Design & look                               | Foundation | not started |
-| 5   | Model picker                                | Slice 1    | not started |
-| 6   | Send a prompt, parallel streams, and voting | Slice 1    | not started |
-| 7   | App shell & thread history                  | Slice 2    | not started |
-| 8   | Public thread visibility & sharing          | Slice 3    | not started |
-| 9   | Leaderboard: global & personal              | Slice 4    | not started |
+| 2   | Coding standards & tooling                  | Foundation | done          |
+| 3   | Data model                                  | Foundation | done          |
+| 4   | Design & look                               | Foundation | not started   |
+| 5   | Model picker                                | Slice 1    | not started   |
+| 6   | Send a prompt, parallel streams, and voting | Slice 1    | not started   |
+| 7   | App shell & thread history                  | Slice 2    | not started   |
+| 8   | Public thread visibility & sharing          | Slice 3    | not started   |
+| 9   | Leaderboard: global & personal              | Slice 4    | not started   |
 
 ## Foundation
 
@@ -42,6 +42,7 @@ PostHog should be wired in from the start too, session replay and heatmaps turne
 - [x] Write the spec
 
 #### Spec: Connecting to a Model & Parallel Streams
+
 - **Independent Parallel Streams**: The browser initiates 3 isolated HTTP streaming requests (one per selected model) to `/api/models/stream`. Each request has an independent lifecycle (connection, TTFT measurement, token counting, completion, and error handling). Failure in one stream never degrades or terminates the others.
 - **OpenRouter Gateway**: Server-side proxy calls OpenRouter's OpenAI-compatible SSE endpoint (`https://openrouter.ai/api/v1/chat/completions`) with strict TypeScript types. Only free-tier models are queried.
 - **Resilience & Error Sanitization**: Model/provider errors are intercepted on the server and transformed into human-friendly explanations with retry triggers, never exposing raw JSON errors or stack traces to the user.
@@ -53,8 +54,8 @@ PostHog should be wired in from the start too, session replay and heatmaps turne
 
 Write down the real conventions for this project once it actually exists, then install linting, formatting, and a pre-commit hook that actually enforces them.
 
-- [ ] Decide the approach
-- [ ] Install lint, format, and whatever else is needed, and write it up in a coding-standards doc
+- [x] Decide the approach
+- [x] Install lint, format, and whatever else is needed, and write it up in a coding-standards doc
 
 ### 3. Data model
 
@@ -64,6 +65,7 @@ The core things every feature depends on: users tied to Clerk, threads, each mod
 - [x] Build it
 
 #### Spec: Data Model
+
 - **`User`**: Maps Clerk user IDs (`id`), email, and relations to threads and votes.
 - **`Thread`**: `id` (cuid), `userId` (relation to User), `title`, `isPublic` (defaults to true), timestamps, and turns relation.
 - **`Turn`**: Multi-model prompt round (`id`, `threadId`, `prompt`, `turnIndex`, `createdAt`), with relations to `messages` and `votes`.
