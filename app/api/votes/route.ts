@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
       where: { id: userId },
       update: { email },
       create: { id: userId, email },
-    }).catch((e) => console.error("User upsert error in vote:", e));
+    }).catch((e: unknown) => console.error("User upsert error in vote:", e));
 
     // Verify turn exists
     const turn = await prisma.turn.findUnique({

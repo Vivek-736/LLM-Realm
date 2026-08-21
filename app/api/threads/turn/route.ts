@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
         where: { id: userId },
         update: { email },
         create: { id: userId, email },
-      }).catch((e) => console.error("User upsert error:", e));
+      }).catch((e: unknown) => console.error("User upsert error:", e));
     }
 
     let activeThreadId = threadId;
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
           updatedAt: new Date(),
           ...(userId ? { userId } : {}),
         },
-      }).catch((e) => console.error("Thread update error:", e));
+      }).catch((e: unknown) => console.error("Thread update error:", e));
     }
 
     // Count existing turns for turnIndex
