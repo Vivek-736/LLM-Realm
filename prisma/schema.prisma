@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id // Clerk user ID (e.g. user_2xxx)
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  threads Thread[]
+  votes   Vote[]
+
+  @@map("users")
+}
+
+model Thread {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  isPublic  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  turns Turn[]
+
+  @@index([userId])
+  @@map("threads")
+}
+
+model Turn {
+  id        String   @id @default(cuid())
+  threadId  String
+  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  prompt    String
+  turnIndex Int
+  createdAt DateTime @default(now())
+
+  messages ModelMessage[]
+  votes    Vote[]
+
+  @@index([threadId])
+  @@map("turns")
+}
+
+model ModelMessage {
+  id           String   @id @default(cuid())
+  turnId       String
+  turn         Turn     @relation(fields: [turnId], references: [id], onDelete: Cascade)
+  modelId      String
+  content      String
+  ttftMs       Int?
+  tokensPerSec Float?
+  totalTokens  Int?
+  status       String   @default("completed") // "completed" | "error" | "streaming"
+  errorMessage String?
+  createdAt    DateTime @default(now())
+
+  @@index([turnId])
+  @@index([modelId])
+  @@map("model_messages")
+}
+
+model Vote {
+  id              String   @id @default(cuid())
+  turnId          String
+  turn            Turn     @relation(fields: [turnId], references: [id], onDelete: Cascade)
+  selectedModelId String
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+
+  @@unique([turnId, userId])
+  @@index([selectedModelId])
+  @@index([userId])
+  @@map("votes")
+}
