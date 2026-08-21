@@ -1,542 +1,370 @@
 "use client";
 
 import * as React from "react";
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import posthog from "posthog-js";
 import {
-  Sun,
-  Moon,
-  Sparkles,
   Trophy,
   AlertCircle,
   RotateCcw,
-  CheckCircle2,
   Zap,
   Clock,
   Coins,
-  Send,
+  ArrowUp,
   X,
-  Layers,
-  Palette,
-  Type,
+  Plus,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
+interface ModelColumn {
+  readonly id: string;
+  readonly initial: string;
+  readonly fullName: string;
+  readonly shortName: string;
+  readonly status: "completed" | "winner" | "error";
+  readonly content: string;
+  readonly ttftMs: number;
+  readonly speedTps: number;
+  readonly totalTokens: number;
+  readonly cost: string;
+  readonly winRecord: string;
+  readonly errorMessage?: string;
+}
+
+const INITIAL_MODELS: readonly ModelColumn[] = [
+  {
+    id: "model-1",
+    initial: "L",
+    fullName: "meta-llama/llama-3.3-70b-instruct:free",
+    shortName: "Llama 3.3 70B",
+    status: "completed",
+    content:
+      "A pure function avoids mutating external state and always produces the same output for a given input:\n\n```typescript\nexport const computeThroughput = (\n  tokens: number,\n  durationMs: number\n): number => {\n  if (durationMs <= 0) return 0;\n  return Number(((tokens / durationMs) * 1000).toFixed(2));\n};\n```",
+    ttftMs: 182,
+    speedTps: 64.2,
+    totalTokens: 284,
+    cost: "$0.0000",
+    winRecord: "0/2",
+  },
+  {
+    id: "model-2",
+    initial: "G",
+    fullName: "google/gemini-2.0-flash-exp:free",
+    shortName: "Gemini 2.0 Flash",
+    status: "winner",
+    content:
+      "Here is a functional, immutable implementation using readonly timestamps and reducer math:\n\n```typescript\ninterface StreamChunk {\n  readonly timestamp: number;\n  readonly tokenCount: number;\n}\n\nexport const calcThroughput = (\n  chunks: readonly StreamChunk[]\n): number => {\n  if (chunks.length < 2) return 0;\n  const elapsed = chunks[chunks.length - 1].timestamp - chunks[0].timestamp;\n  const total = chunks.reduce((acc, c) => acc + c.tokenCount, 0);\n  return elapsed > 0 ? (total / elapsed) * 1000 : 0;\n};\n```",
+    ttftMs: 118,
+    speedTps: 92.5,
+    totalTokens: 312,
+    cost: "$0.0000",
+    winRecord: "2/2",
+  },
+  {
+    id: "model-3",
+    initial: "M",
+    fullName: "mistralai/mistral-small-24b-instruct:free",
+    shortName: "Mistral Small 24B",
+    status: "error",
+    content: "",
+    ttftMs: 0,
+    speedTps: 0,
+    totalTokens: 0,
+    cost: "$0.0000",
+    winRecord: "0/2",
+    errorMessage:
+      "The upstream provider encountered a temporary timeout. The other two models answered without interruption.",
+  },
+];
+
 export default function Home() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [selectedWinner, setSelectedWinner] = useState<string>("model-b");
-  const [promptText, setPromptText] = useState(
+  const [selectedWinnerId, setSelectedWinnerId] = useState<string>("model-2");
+  const [showMetrics, setShowMetrics] = useState<Record<string, boolean>>({
+    "model-1": true,
+    "model-2": true,
+    "model-3": true,
+  });
+  const [inputPrompt, setInputPrompt] = useState<string>("");
+  const [userQuery, setUserQuery] = useState<string>(
     "Write a pure function in TypeScript that computes token throughput given a stream chunk array."
   );
-  const [selectedModels, setSelectedModels] = useState<string[]>([
+
+  const [activeModels, setActiveModels] = useState<string[]>([
     "meta-llama/llama-3.3-70b-instruct:free",
     "google/gemini-2.0-flash-exp:free",
     "mistralai/mistral-small-24b-instruct:free",
   ]);
 
   useEffect(() => {
-    posthog.capture("homepage_viewed", { theme });
-  }, [theme]);
+    posthog.capture("homepage_viewed");
+  }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark", "light");
-      document.documentElement.classList.add(nextTheme);
-      document.documentElement.setAttribute("data-theme", nextTheme);
+  const toggleMetrics = (modelId: string) => {
+    setShowMetrics((prev) => ({
+      ...prev,
+      [modelId]: !prev[modelId],
+    }));
+  };
+
+  const handleVote = (modelId: string) => {
+    setSelectedWinnerId(modelId);
+    posthog.capture("vote_submitted", { modelId });
+  };
+
+  const handleRemoveModel = (modelName: string) => {
+    if (activeModels.length > 1) {
+      setActiveModels((prev) => prev.filter((m) => m !== modelName));
     }
   };
 
-  const removeModel = (modelToRemove: string) => {
-    if (selectedModels.length > 1) {
-      setSelectedModels((prev) => prev.filter((m) => m !== modelToRemove));
-    }
+  const handleSendPrompt = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inputPrompt.trim()) return;
+    setUserQuery(inputPrompt);
+    setInputPrompt("");
+    posthog.capture("prompt_sent", { promptLength: inputPrompt.length });
   };
+
+  const visibleModels = INITIAL_MODELS.filter((m) =>
+    activeModels.includes(m.fullName)
+  );
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-accent-foreground font-bold tracking-wider shadow-xs">
-              <Layers className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-lg tracking-tight">LLM REALM</span>
-                <Badge variant="subtleAccent" className="text-[10px] tracking-wide uppercase">
-                  Foundation Demo
-                </Badge>
-              </div>
-              <p className="hidden text-xs text-foreground-muted sm:block">
-                Intelligence Juxtaposed &bull; Free-Tier Arena
+    <AppShell breadcrumb="Arena / Thread 1">
+      <div className="flex h-full flex-col justify-between p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
+        {/* Scrollable Conversation Stream */}
+        <div className="space-y-6 flex-1">
+          {/* User Prompt Message Bubble (Aligned Right as per UI Sketch) */}
+          <div className="flex justify-end">
+            <div className="max-w-2xl rounded-2xl rounded-tr-xs bg-surface-elevated border border-border px-4 py-3 shadow-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-accent block mb-1">
+                You
+              </span>
+              <p className="text-sm font-medium text-foreground leading-relaxed">
+                {userQuery}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleTheme}
-              className="flex items-center gap-2 text-xs"
-              aria-label="Toggle color theme"
-            >
-              {theme === "dark" ? (
-                <>
-                  <Sun className="h-4 w-4 text-accent" />
-                  <span className="hidden sm:inline">Warm Crema Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-4 w-4 text-accent" />
-                  <span className="hidden sm:inline">Dark Roasted Coffee</span>
-                </>
-              )}
-            </Button>
+          {/* Multi-Model Juxtaposed Columns (1 to 3 columns per UI Sketch) */}
+          <div
+            className={`grid gap-4 items-start ${
+              visibleModels.length === 1
+                ? "grid-cols-1"
+                : visibleModels.length === 2
+                ? "grid-cols-1 md:grid-cols-2"
+                : "grid-cols-1 lg:grid-cols-3"
+            }`}
+          >
+            {visibleModels.map((model) => {
+              const isWinner = selectedWinnerId === model.id;
+              const isError = model.status === "error";
 
-            <Button size="sm" className="text-xs font-semibold">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Launch Arena</span>
-            </Button>
+              return (
+                <div
+                  key={model.id}
+                  className={`flex flex-col rounded-lg border transition-all ${
+                    isWinner
+                      ? "border-winner bg-surface-elevated shadow-md ring-1 ring-winner/40"
+                      : isError
+                      ? "border-error-border bg-surface"
+                      : "border-border bg-surface hover:border-border-subtle"
+                  }`}
+                >
+                  {/* Model Column Header */}
+                  <div className="flex items-center justify-between border-b border-border p-3">
+                    <div className="flex items-center gap-2 truncate">
+                      <div
+                        className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold font-mono ${
+                          isWinner
+                            ? "border-winner-border bg-winner-bg text-winner"
+                            : "border-border bg-surface-elevated text-foreground"
+                        }`}
+                      >
+                        {model.initial}
+                      </div>
+                      <div className="flex flex-col truncate">
+                        <span className="text-xs font-semibold truncate text-foreground">
+                          {model.shortName}
+                        </span>
+                        <span className="text-[10px] text-foreground-muted truncate">
+                          {model.fullName.split("/")[0]}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Response Picker Button / Winner Badge */}
+                    {isError ? (
+                      <Badge variant="error" className="text-[10px]">
+                        Timeout
+                      </Badge>
+                    ) : isWinner ? (
+                      <Badge variant="winner" className="flex items-center gap-1 text-[11px]">
+                        <Trophy className="h-3 w-3" /> Winner
+                      </Badge>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2.5 text-xs text-foreground-muted hover:text-accent hover:border-accent"
+                        onClick={() => handleVote(model.id)}
+                      >
+                        Vote Best
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Response Content Body */}
+                  <div className="p-4 text-xs sm:text-sm font-sans leading-relaxed min-h-[160px] flex-1">
+                    {isError ? (
+                      <div className="flex flex-col items-center justify-center py-6 text-center space-y-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-error-bg text-error">
+                          <AlertCircle className="h-5 w-5" />
+                        </div>
+                        <p className="text-xs text-foreground-muted max-w-xs">
+                          {model.errorMessage}
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs border-error-border text-error hover:bg-error-bg"
+                          onClick={() => alert(`Retrying ${model.shortName}...`)}
+                        >
+                          <RotateCcw className="h-3 w-3 mr-1" /> Retry Model
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <p className="text-foreground">{model.content.split("```")[0]}</p>
+                        {model.content.includes("```") && (
+                          <pre className="p-3 rounded bg-background border border-border text-[11px] font-mono overflow-x-auto text-foreground">
+                            {model.content.split("```typescript")[1]?.replace("```", "") ||
+                              model.content}
+                          </pre>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Metrics Section & Toggle (as in UI Sketch) */}
+                  <div className="border-t border-border">
+                    <button
+                      type="button"
+                      onClick={() => toggleMetrics(model.id)}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] text-foreground-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+                    >
+                      <span className="flex items-center gap-1 font-mono">
+                        <Zap className="h-3 w-3 text-accent" /> Metrics
+                      </span>
+                      {showMetrics[model.id] ? (
+                        <ChevronUp className="h-3 w-3" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3" />
+                      )}
+                    </button>
+
+                    {showMetrics[model.id] && !isError && (
+                      <div className="grid grid-cols-4 bg-background/50 border-t border-border text-[10px] p-2 text-center">
+                        <div>
+                          <div className="text-foreground-muted flex items-center justify-center gap-0.5">
+                            <Clock className="h-2.5 w-2.5 text-accent" /> TTFT
+                          </div>
+                          <div className="font-mono font-medium mt-0.5">{model.ttftMs}ms</div>
+                        </div>
+                        <div>
+                          <div className="text-foreground-muted flex items-center justify-center gap-0.5">
+                            <Zap className="h-2.5 w-2.5 text-accent" /> Speed
+                          </div>
+                          <div className="font-mono font-medium mt-0.5">{model.speedTps} t/s</div>
+                        </div>
+                        <div>
+                          <div className="text-foreground-muted">Tokens</div>
+                          <div className="font-mono font-medium mt-0.5">{model.totalTokens}</div>
+                        </div>
+                        <div>
+                          <div className="text-foreground-muted flex items-center justify-center gap-0.5">
+                            <Coins className="h-2.5 w-2.5" /> Cost
+                          </div>
+                          <div className="font-mono font-medium mt-0.5">{model.cost}</div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
-      </header>
 
-      {/* Main Container */}
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-12">
-        {/* Hero Section */}
-        <section className="text-center space-y-3 pt-4 pb-2">
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight uppercase">
-            Real Votes. Real Metrics. <span className="text-accent">Zero Fluff.</span>
-          </h1>
-          <p className="mx-auto max-w-2xl text-base sm:text-lg text-foreground-muted">
-            Send one prompt to three AI models at once. Compare real speed, tokens, and
-            cost ($0.0000), then vote for the winner to power an honest leaderboard.
-          </p>
-        </section>
+        {/* Docked Prompt Input Box (Matching UI Sketch) */}
+        <div className="sticky bottom-0 z-20 rounded-xl border border-border bg-surface p-3 sm:p-4 shadow-lg">
+          <form onSubmit={handleSendPrompt} className="space-y-3">
+            <textarea
+              rows={2}
+              value={inputPrompt}
+              onChange={(e) => setInputPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSendPrompt(e);
+                }
+              }}
+              placeholder="Ask anything. Enter to send, Shift + Enter for a new line..."
+              className="w-full resize-none bg-transparent p-0 text-sm placeholder:text-foreground-muted focus:border-0 focus-visible:outline-none focus-visible:ring-0"
+            />
 
-        {/* Foundation Design System Showcase Grid */}
-        <section className="space-y-6">
-          <div className="flex items-center gap-2 border-b border-border pb-2">
-            <Palette className="h-5 w-5 text-accent" />
-            <h2 className="text-xl font-bold uppercase tracking-wide">
-              1. Foundation Design Tokens & Aesthetics
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Palette & Contrast */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-accent" />
-                  Palette & Contrast Hierarchy
-                </CardTitle>
-                <CardDescription>
-                  Warm coffee tones with high-contrast rust interactive accents.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between rounded p-2.5 bg-background border border-border text-xs">
-                  <span>Base Background</span>
-                  <span className="font-mono text-foreground-muted">--background</span>
-                </div>
-                <div className="flex items-center justify-between rounded p-2.5 bg-surface border border-border text-xs">
-                  <span>Surface Card</span>
-                  <span className="font-mono text-foreground-muted">--surface</span>
-                </div>
-                <div className="flex items-center justify-between rounded p-2.5 bg-surface-elevated border border-border text-xs">
-                  <span>Elevated Surface</span>
-                  <span className="font-mono text-foreground-muted">--surface-elevated</span>
-                </div>
-                <div className="flex items-center justify-between rounded p-2.5 bg-accent text-accent-foreground text-xs font-semibold">
-                  <span>Interactive Rust Accent</span>
-                  <span className="font-mono">--accent (No Blue/Purple)</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Semantic Rules */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-winner" />
-                  Strict Semantic Rules
-                </CardTitle>
-                <CardDescription>
-                  Colors have single, dedicated meanings across the entire app.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="rounded p-3 border border-winner-border bg-winner-bg text-winner text-xs flex items-center justify-between">
-                  <span className="font-semibold flex items-center gap-1.5">
-                    <Trophy className="h-4 w-4" /> Winner Green
-                  </span>
-                  <span>Strictly marks winners</span>
-                </div>
-                <div className="rounded p-3 border border-error-border bg-error-bg text-error text-xs flex items-center justify-between">
-                  <span className="font-semibold flex items-center gap-1.5">
-                    <AlertCircle className="h-4 w-4" /> Error Red
-                  </span>
-                  <span>Strictly marks errors</span>
-                </div>
-                <div className="rounded p-3 border border-accent/30 bg-accent-subtle text-accent text-xs flex items-center justify-between">
-                  <span className="font-semibold flex items-center gap-1.5">
-                    <Zap className="h-4 w-4" /> Rust Interactive
-                  </span>
-                  <span>Strictly interactive controls</span>
-                </div>
-                <div className="rounded p-3 bg-surface-elevated border border-border text-foreground-muted text-xs">
-                  <span>Zero blue, indigo, or purple across all components.</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Typography & Buttons */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Type className="h-5 w-5 text-accent" />
-                  Typography & Interactive Elements
-                </CardTitle>
-                <CardDescription>
-                  Roboto Condensed with full keyboard focus visibility.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="space-y-1">
-                  <p className="text-xs text-foreground-muted uppercase tracking-wider">Font Weights:</p>
-                  <div className="flex flex-wrap gap-2 text-sm">
-                    <span className="font-light">Light 300</span>
-                    <span className="font-normal">Regular 400</span>
-                    <span className="font-medium">Medium 500</span>
-                    <span className="font-semibold">Semi 600</span>
-                    <span className="font-bold">Bold 700</span>
-                  </div>
-                </div>
-                <div className="pt-2 flex flex-wrap gap-2">
-                  <Button size="sm">Rust Primary</Button>
-                  <Button size="sm" variant="secondary">Secondary</Button>
-                  <Button size="sm" variant="outline">Outline</Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </section>
-
-        {/* Multi-Model Juxtaposed Turn Demo */}
-        <section className="space-y-6">
-          <div className="flex items-center justify-between border-b border-border pb-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-accent" />
-              <h2 className="text-xl font-bold uppercase tracking-wide">
-                2. Multi-Model Juxtaposition (Core Loop Turn)
-              </h2>
-            </div>
-            <span className="text-xs text-foreground-muted">Turn #1 &bull; 3 Models Parallel</span>
-          </div>
-
-          {/* User Prompt Bubble */}
-          <div className="rounded-lg border border-border bg-surface-elevated p-4 max-w-3xl">
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="h-2 w-2 rounded-full bg-accent" />
-              <span className="text-xs font-bold uppercase text-foreground-muted tracking-wider">
-                User Prompt
-              </span>
-            </div>
-            <p className="text-sm sm:text-base font-medium text-foreground">
-              "{promptText}"
-            </p>
-          </div>
-
-          {/* 3 Juxtaposed Response Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-            {/* Card 1: Completed Stream */}
-            <Card
-              className={`transition-all ${
-                selectedWinner === "model-a"
-                  ? "border-winner ring-1 ring-winner bg-surface-elevated"
-                  : "border-border hover:border-border-subtle"
-              }`}
-            >
-              <CardHeader className="pb-3 border-b border-border/60">
-                <div className="flex items-center justify-between">
-                  <Badge variant="outline" className="font-mono text-[11px]">
-                    Llama 3.3 70B
-                  </Badge>
-                  <Badge variant="outline" className="text-[10px] text-foreground-muted">
-                    Ready to Vote
-                  </Badge>
-                </div>
-                <CardTitle className="text-sm font-semibold pt-1 truncate">
-                  meta-llama/llama-3.3-70b-instruct:free
-                </CardTitle>
-              </CardHeader>
-
-              {/* Per-Call Metrics Bar */}
-              <div className="grid grid-cols-4 bg-background/60 border-b border-border text-[11px] p-2 text-center">
-                <div>
-                  <div className="text-foreground-muted flex items-center justify-center gap-1">
-                    <Clock className="h-3 w-3 text-accent" /> TTFT
-                  </div>
-                  <div className="font-mono font-medium">182ms</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted flex items-center justify-center gap-1">
-                    <Zap className="h-3 w-3 text-accent" /> Speed
-                  </div>
-                  <div className="font-mono font-medium">64.2 t/s</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted">Tokens</div>
-                  <div className="font-mono font-medium">388</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted flex items-center justify-center gap-1">
-                    <Coins className="h-3 w-3" /> Cost
-                  </div>
-                  <div className="font-mono font-medium">$0.0000</div>
-                </div>
-              </div>
-
-              <CardContent className="pt-4 text-xs sm:text-sm space-y-3 font-sans leading-relaxed">
-                <p>Here is a pure, immutable TypeScript function:</p>
-                <pre className="p-3 rounded bg-background border border-border text-xs font-mono overflow-x-auto text-foreground">
-{`export const computeThroughput = (
-  tokens: number,
-  durationMs: number
-): number => {
-  if (durationMs <= 0) return 0;
-  return Number(((tokens / durationMs) * 1000).toFixed(2));
-};`}
-                </pre>
-                <p className="text-xs text-foreground-muted">
-                  Pure calculation with zero external side effects and immutable return.
-                </p>
-              </CardContent>
-
-              <CardFooter className="pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/50">
+              {/* Model Selection Chips & Add Model Button */}
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
-                  variant={selectedWinner === "model-a" ? "winner" : "default"}
-                  size="sm"
-                  className="w-full text-xs font-semibold"
-                  onClick={() => setSelectedWinner("model-a")}
-                >
-                  {selectedWinner === "model-a" ? (
-                    <>
-                      <CheckCircle2 className="h-4 w-4" /> Selected as Best
-                    </>
-                  ) : (
-                    "Vote as Best"
-                  )}
-                </Button>
-              </CardFooter>
-            </Card>
-
-            {/* Card 2: Winner State */}
-            <Card className="border-2 border-winner shadow-md bg-surface-elevated relative">
-              <div className="absolute -top-3 left-4">
-                <Badge variant="winner" className="flex items-center gap-1 text-[11px] shadow-xs">
-                  <Trophy className="h-3.5 w-3.5" /> CURRENT WINNER
-                </Badge>
-              </div>
-
-              <CardHeader className="pb-3 pt-5 border-b border-border/60">
-                <div className="flex items-center justify-between">
-                  <Badge variant="outline" className="font-mono text-[11px]">
-                    Gemini 2.0 Flash
-                  </Badge>
-                  <span className="text-[11px] font-bold text-winner">Won 8 of 10</span>
-                </div>
-                <CardTitle className="text-sm font-semibold pt-1 truncate text-foreground">
-                  google/gemini-2.0-flash-exp:free
-                </CardTitle>
-
-                {/* Win Rate Progress Bar */}
-                <div className="w-full bg-border rounded-full h-1.5 mt-2 overflow-hidden">
-                  <div className="bg-winner h-full rounded-full w-[80%]" />
-                </div>
-              </CardHeader>
-
-              {/* Per-Call Metrics Bar */}
-              <div className="grid grid-cols-4 bg-background/60 border-b border-border text-[11px] p-2 text-center">
-                <div>
-                  <div className="text-foreground-muted flex items-center justify-center gap-1">
-                    <Clock className="h-3 w-3 text-accent" /> TTFT
-                  </div>
-                  <div className="font-mono font-medium text-winner">118ms</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted flex items-center justify-center gap-1">
-                    <Zap className="h-3 w-3 text-accent" /> Speed
-                  </div>
-                  <div className="font-mono font-medium text-winner">92.5 t/s</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted">Tokens</div>
-                  <div className="font-mono font-medium">340</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted flex items-center justify-center gap-1">
-                    <Coins className="h-3 w-3" /> Cost
-                  </div>
-                  <div className="font-mono font-medium">$0.0000</div>
-                </div>
-              </div>
-
-              <CardContent className="pt-4 text-xs sm:text-sm space-y-3 font-sans leading-relaxed">
-                <p>Concise functional approach with readonly stream chunks:</p>
-                <pre className="p-3 rounded bg-background border border-border text-xs font-mono overflow-x-auto text-foreground">
-{`interface StreamChunk {
-  readonly timestamp: number;
-  readonly tokenCount: number;
-}
-
-export const calcThroughput = (
-  chunks: readonly StreamChunk[]
-): number => {
-  if (chunks.length < 2) return 0;
-  const elapsed = chunks[chunks.length - 1].timestamp - chunks[0].timestamp;
-  const total = chunks.reduce((acc, c) => acc + c.tokenCount, 0);
-  return elapsed > 0 ? (total / elapsed) * 1000 : 0;
-};`}
-                </pre>
-              </CardContent>
-
-              <CardFooter className="pt-2">
-                <Button
-                  variant="winner"
-                  size="sm"
-                  className="w-full text-xs font-semibold shadow-xs"
-                  onClick={() => setSelectedWinner("model-b")}
-                >
-                  <CheckCircle2 className="h-4 w-4" /> Voted as Best Model
-                </Button>
-              </CardFooter>
-            </Card>
-
-            {/* Card 3: Resilient Error State (Never raw provider error) */}
-            <Card className="border border-error-border bg-surface">
-              <CardHeader className="pb-3 border-b border-border/60">
-                <div className="flex items-center justify-between">
-                  <Badge variant="outline" className="font-mono text-[11px]">
-                    Mistral Small 24B
-                  </Badge>
-                  <Badge variant="error" className="text-[10px]">
-                    Provider Timeout
-                  </Badge>
-                </div>
-                <CardTitle className="text-sm font-semibold pt-1 truncate text-foreground-muted">
-                  mistralai/mistral-small-24b:free
-                </CardTitle>
-              </CardHeader>
-
-              {/* Per-Call Metrics Bar */}
-              <div className="grid grid-cols-4 bg-background/60 border-b border-border text-[11px] p-2 text-center text-foreground-muted">
-                <div>
-                  <div className="text-foreground-muted">TTFT</div>
-                  <div className="font-mono">—</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted">Speed</div>
-                  <div className="font-mono">—</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted">Tokens</div>
-                  <div className="font-mono">0</div>
-                </div>
-                <div>
-                  <div className="text-foreground-muted">Cost</div>
-                  <div className="font-mono">$0.0000</div>
-                </div>
-              </div>
-
-              <CardContent className="pt-6 pb-6 text-center space-y-4">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-error-bg text-error">
-                  <AlertCircle className="h-6 w-6" />
-                </div>
-                <div className="space-y-1">
-                  <p className="font-semibold text-sm text-foreground">
-                    Temporary Upstream Timeout
-                  </p>
-                  <p className="text-xs text-foreground-muted max-w-xs mx-auto">
-                    The model provider did not respond in time. The other models continued uninterrupted.
-                  </p>
-                </div>
-              </CardContent>
-
-              <CardFooter className="pt-2">
-                <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  className="w-full text-xs border-error-border text-error hover:bg-error-bg"
-                  onClick={() => alert("Retrying stream for Mistral Small...")}
+                  className="h-7 text-xs border-dashed text-accent border-accent/40 hover:border-accent hover:bg-accent/10 flex items-center gap-1 font-semibold"
+                  onClick={() => alert("Model catalog popover will connect in Feature 5.")}
                 >
-                  <RotateCcw className="h-3.5 w-3.5 mr-1" /> Retry Mistral Only
+                  <Plus className="h-3 w-3" />
+                  <span>Add Model</span>
                 </Button>
-              </CardFooter>
-            </Card>
-          </div>
-        </section>
 
-        {/* Prompt Input & Model Chips Bar */}
-        <section className="rounded-lg border border-border bg-surface p-4 sm:p-5 space-y-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-foreground-muted">
-              Active Models (Max 3)
-            </span>
-            <span className="text-xs text-foreground-muted">
-              {selectedModels.length}/3 Models Selected
-            </span>
-          </div>
-
-          {/* Model Chips */}
-          <div className="flex flex-wrap gap-2">
-            {selectedModels.map((model) => (
-              <div
-                key={model}
-                className="flex items-center gap-1.5 rounded-md border border-border bg-surface-elevated px-3 py-1.5 text-xs font-mono"
-              >
-                <span className="h-2 w-2 rounded-full bg-accent" />
-                <span className="truncate max-w-[200px]">{model.split("/")[1] || model}</span>
-                <button
-                  type="button"
-                  onClick={() => removeModel(model)}
-                  className="text-foreground-muted hover:text-error ml-1 p-0.5 rounded focus:outline-none"
-                  aria-label={`Remove ${model}`}
-                >
-                  <X className="h-3 w-3" />
-                </button>
+                {activeModels.map((model) => (
+                  <div
+                    key={model}
+                    className="flex items-center gap-1 rounded-md border border-border bg-surface-elevated px-2 py-1 text-[11px] font-mono"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                    <span className="truncate max-w-[140px]">
+                      {model.split("/")[1] || model}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveModel(model)}
+                      className="text-foreground-muted hover:text-error ml-1 p-0.5 rounded focus:outline-none"
+                      aria-label={`Remove ${model}`}
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-
-          {/* Prompt Form */}
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={promptText}
-              onChange={(e) => setPromptText(e.target.value)}
-              placeholder="Type a prompt to juxtapose across selected models..."
-              className="flex-1 rounded-md border border-border bg-background px-4 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <Button size="default" className="font-semibold shrink-0">
-              <Send className="h-4 w-4" />
-              <span className="hidden sm:inline">Juxtapose</span>
-            </Button>
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-border bg-surface/50 py-6 text-center text-xs text-foreground-muted mt-16">
-        <p>LLM Realm &bull; Free-Tier AI Model Benchmark & Comparison Arena</p>
-      </footer>
-    </div>
+              {/* Submit Button */}
+              <Button
+                type="submit"
+                size="sm"
+                className="h-8 w-8 rounded-full p-0 flex items-center justify-center shadow-xs"
+                disabled={!inputPrompt.trim()}
+                aria-label="Send Prompt"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </AppShell>
   );
 }
