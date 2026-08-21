@@ -1,26 +1,151 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Default: Dark Roasted Coffee Mode (LLM Realm primary theme) */
+  --background: #140f0c;
+  --surface: #1d1612;
+  --surface-elevated: #28201a;
+  --surface-hover: #332a22;
+  --foreground: #f5efeb;
+  --foreground-muted: #a89b91;
+  --border: #362b23;
+  --border-subtle: #261e18;
+
+  /* Interactive Rust Accent (Brighter & saturated to pop against coffee brown) */
+  --accent: #d95d39;
+  --accent-hover: #e66d48;
+  --accent-active: #bf4f2e;
+  --accent-foreground: #ffffff;
+  --accent-subtle: rgba(217, 93, 57, 0.18);
+  --ring: #d95d39;
+
+  /* Winner Green (Strictly for winners) */
+  --winner: #22c55e;
+  --winner-bg: rgba(34, 197, 94, 0.12);
+  --winner-border: rgba(34, 197, 94, 0.35);
+
+  /* Error Red (Strictly for errors) */
+  --error: #ef4444;
+  --error-bg: rgba(239, 68, 68, 0.12);
+  --error-border: rgba(239, 68, 68, 0.35);
+
+  --radius: 0.5rem;
+}
+
+/* Explicit Light Mode: Warm Crema Parchment */
+html.light,
+:root[data-theme="light"] {
+  --background: #f9f6f0;
+  --surface: #ffffff;
+  --surface-elevated: #f3ede2;
+  --surface-hover: #ece4d5;
+  --foreground: #1e1713;
+  --foreground-muted: #73675e;
+  --border: #e4dcd0;
+  --border-subtle: #ede6db;
+
+  --accent: #c44d2b;
+  --accent-hover: #b04323;
+  --accent-active: #99371a;
+  --accent-foreground: #ffffff;
+  --accent-subtle: rgba(196, 77, 43, 0.12);
+  --ring: #c44d2b;
+
+  --winner: #16a34a;
+  --winner-bg: rgba(22, 163, 74, 0.1);
+  --winner-border: rgba(22, 163, 74, 0.35);
+
+  --error: #dc2626;
+  --error-bg: rgba(220, 38, 38, 0.1);
+  --error-border: rgba(220, 38, 38, 0.35);
+}
+
+/* Explicit Dark Mode */
+html.dark,
+:root[data-theme="dark"] {
+  --background: #140f0c;
+  --surface: #1d1612;
+  --surface-elevated: #28201a;
+  --surface-hover: #332a22;
+  --foreground: #f5efeb;
+  --foreground-muted: #a89b91;
+  --border: #362b23;
+  --border-subtle: #261e18;
+
+  --accent: #d95d39;
+  --accent-hover: #e66d48;
+  --accent-active: #bf4f2e;
+  --accent-foreground: #ffffff;
+  --accent-subtle: rgba(217, 93, 57, 0.18);
+  --ring: #d95d39;
+
+  --winner: #22c55e;
+  --winner-bg: rgba(34, 197, 94, 0.12);
+  --winner-border: rgba(34, 197, 94, 0.35);
+
+  --error: #ef4444;
+  --error-bg: rgba(239, 68, 68, 0.12);
+  --error-border: rgba(239, 68, 68, 0.35);
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-foreground-muted: var(--foreground-muted);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-active: var(--accent-active);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-ring: var(--ring);
+
+  --color-winner: var(--winner);
+  --color-winner-bg: var(--winner-bg);
+  --color-winner-border: var(--winner-border);
+
+  --color-error: var(--error);
+  --color-error-bg: var(--error-bg);
+  --color-error-border: var(--error-border);
+
+  --font-sans: var(--font-roboto-condensed), sans-serif;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-roboto-condensed), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  letter-spacing: -0.01em;
+}
+
+/* Accessibility Focus Outline */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Common reusable card container */
+.realm-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.realm-card-elevated {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Win rate indicator */
+.win-rate-bar {
+  background-color: var(--accent);
+  height: 6px;
+  border-radius: 9999px;
 }

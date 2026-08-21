@@ -18,10 +18,10 @@ There are rough hand-drawn sketches for the Realm screen, the leaderboard, and t
 
 | #   | Feature                                     | Phase      | Status        |
 | --- | ------------------------------------------- | ---------- | ------------- |
-| 1   | Connecting to a model                       | Foundation | spec complete |
+| 1   | Connecting to a model                       | Foundation | done          |
 | 2   | Coding standards & tooling                  | Foundation | done          |
 | 3   | Data model                                  | Foundation | done          |
-| 4   | Design & look                               | Foundation | not started   |
+| 4   | Design & look                               | Foundation | done          |
 | 5   | Model picker                                | Slice 1    | not started   |
 | 6   | Send a prompt, parallel streams, and voting | Slice 1    | not started   |
 | 7   | App shell & thread history                  | Slice 2    | not started   |
@@ -76,8 +76,14 @@ The core things every feature depends on: users tied to Clerk, threads, each mod
 
 A coffee or dark brown background, warm, not neutral gray or true black. One accent color, rust, used only for things you interact with, buttons, links, focus states, the win-rate bar, never as decoration. Because the background and the accent are both warm tones from the same family, the accent has to stay clearly brighter and more saturated than the background, enough that a button never blends into the page behind it, that's a real risk with two warm colors this close and worth checking by eye, not just by the numbers. Blue, indigo, and purple are never the accent, under any circumstance. Green is reserved only for marking a winner, red only for errors, never reused for anything else. Contrast should genuinely hold up in both light and dark mode, not just look fine at a glance.
 
-- [ ] Decide the approach
-- [ ] Build it
+- [x] Decide the approach
+- [x] Build it
+
+#### Spec: Design & Look
+- **Palette**: Dark roasted coffee (`#140F0C`), warm surface (`#1D1612`), elevated card (`#28201A`), and subtle border (`#362B23`). Light mode uses warm crema parchment (`#F9F6F0`).
+- **Accent Color**: Rust (`#D95D39`) configured as the sole interactive accent (buttons, active states, focus rings, win-rate bars). Never used as generic static decoration.
+- **Semantic Statuses**: Green (`#22C55E`) reserved strictly for winner indicators; Red (`#EF4444`) reserved strictly for errors.
+- **Primitives**: `Button`, `Card`, and `Badge` built in `components/ui/` with full keyboard accessibility and visible focus outlines.
 
 ## Slice 1: Core Realm loop
 
