@@ -18,9 +18,9 @@ There are rough hand-drawn sketches for the Realm screen, the leaderboard, and t
 
 | #   | Feature                                     | Phase      | Status      |
 | --- | ------------------------------------------- | ---------- | ----------- |
-| 1   | Connecting to a model                       | Foundation | not started |
+| 1   | Connecting to a model                       | Foundation | spec complete |
 | 2   | Coding standards & tooling                  | Foundation | not started |
-| 3   | Data model                                  | Foundation | not started |
+| 3   | Data model                                  | Foundation | done        |
 | 4   | Design & look                               | Foundation | not started |
 | 5   | Model picker                                | Slice 1    | not started |
 | 6   | Send a prompt, parallel streams, and voting | Slice 1    | not started |
@@ -38,8 +38,16 @@ Two real decisions still open once that exists: how the app calls OpenRouter to 
 
 PostHog should be wired in from the start too, session replay and heatmaps turned on, and tied to the signed-in user once Clerk resolves, so events are attached to a real person, not left anonymous.
 
-- [ ] Decide the approach
-- [ ] Write the spec
+- [x] Decide the approach
+- [x] Write the spec
+
+#### Spec: Connecting to a Model & Parallel Streams
+- **Independent Parallel Streams**: The browser initiates 3 isolated HTTP streaming requests (one per selected model) to `/api/models/stream`. Each request has an independent lifecycle (connection, TTFT measurement, token counting, completion, and error handling). Failure in one stream never degrades or terminates the others.
+- **OpenRouter Gateway**: Server-side proxy calls OpenRouter's OpenAI-compatible SSE endpoint (`https://openrouter.ai/api/v1/chat/completions`) with strict TypeScript types. Only free-tier models are queried.
+- **Resilience & Error Sanitization**: Model/provider errors are intercepted on the server and transformed into human-friendly explanations with retry triggers, never exposing raw JSON errors or stack traces to the user.
+- **Security with Arcjet**: Protects `/api/models/stream` against prompt injection, malicious bots, and rate limit abuse per user/IP before OpenRouter is contacted.
+- **Observability with PostHog**: PostHog client initializes session replay and heatmaps tied to Clerk user ID. PostHog server captures LLM generation metrics (TTFT, duration, prompt/completion tokens) and user funnel events.
+- **Data Persistence with Prisma**: Schema and client wired for thread, model message, and vote persistence.
 
 ### 2. Coding standards & tooling
 
@@ -52,8 +60,15 @@ Write down the real conventions for this project once it actually exists, then i
 
 The core things every feature depends on: users tied to Clerk, threads, each model's own messages inside a thread, and votes. A vote should only ever be possible on a turn where two or more models actually answered.
 
-- [ ] Decide the approach
-- [ ] Build it
+- [x] Decide the approach
+- [x] Build it
+
+#### Spec: Data Model
+- **`User`**: Maps Clerk user IDs (`id`), email, and relations to threads and votes.
+- **`Thread`**: `id` (cuid), `userId` (relation to User), `title`, `isPublic` (defaults to true), timestamps, and turns relation.
+- **`Turn`**: Multi-model prompt round (`id`, `threadId`, `prompt`, `turnIndex`, `createdAt`), with relations to `messages` and `votes`.
+- **`ModelMessage`**: Model responses (`id`, `turnId`, `modelId`, `content`, `ttftMs`, `tokensPerSec`, `totalTokens`, `status`, `errorMessage`, `createdAt`).
+- **`Vote`**: User votes (`id`, `turnId`, `selectedModelId`, `userId`, `createdAt`) with unique constraint on `[turnId, userId]`. Enforces votes only when two or more models respond.
 
 ### 4. Design & look
 
