@@ -1,0 +1,10 @@
+.next
+node_modules
+dist
+build
+pnpm-lock.yaml
+*.svg
+*.png
+*.ico
+.env*
+prisma/schema.prisma

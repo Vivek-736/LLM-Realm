@@ -5,12 +5,11 @@ import posthog from "posthog-js";
 
 export default function Home() {
   useEffect(() => {
-    // Top-of-funnel event: user has landed on the LLM Realm homepage
     posthog.capture("homepage_viewed");
   }, []);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen">
+    <div className="flex min-h-screen flex-col items-center justify-center">
       LLM Realm
     </div>
   );

@@ -8,13 +8,12 @@ datasource db {
 }
 
 model User {
-  id        String   @id // Clerk user ID (e.g. user_2xxx)
+  id        String   @id
   email     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  threads Thread[]
-  votes   Vote[]
+  threads   Thread[]
+  votes     Vote[]
 
   @@map("users")
 }
@@ -27,23 +26,21 @@ model Thread {
   isPublic  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  turns Turn[]
+  turns     Turn[]
 
   @@index([userId])
   @@map("threads")
 }
 
 model Turn {
-  id        String   @id @default(cuid())
+  id        String         @id @default(cuid())
   threadId  String
-  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  thread    Thread         @relation(fields: [threadId], references: [id], onDelete: Cascade)
   prompt    String
   turnIndex Int
-  createdAt DateTime @default(now())
-
-  messages ModelMessage[]
-  votes    Vote[]
+  createdAt DateTime       @default(now())
+  messages  ModelMessage[]
+  votes     Vote[]
 
   @@index([threadId])
   @@map("turns")
