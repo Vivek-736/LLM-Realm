@@ -89,35 +89,43 @@ export async function POST(req: NextRequest) {
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://llm-realm.vercel.app";
 
-    // 4. Dispatch Stream to OpenRouter
-    const openRouterRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-        "HTTP-Referer": appUrl,
-        "X-Title": "LLM Realm",
-      },
-      body: JSON.stringify({
-        model: modelId,
-        messages: conversationMessages,
-        stream: true,
-      }),
-    });
+    // 4. Dispatch Stream to OpenRouter, retrying transient free-tier rate limits
+    const MAX_ATTEMPTS = 3;
+    let openRouterRes: Response;
+    let attempt = 0;
+    while (true) {
+      attempt += 1;
+      openRouterRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+          "HTTP-Referer": appUrl,
+          "X-Title": "LLM Realm",
+        },
+        body: JSON.stringify({
+          model: modelId,
+          messages: conversationMessages,
+          stream: true,
+        }),
+      });
+
+      if (openRouterRes.status !== 429 || attempt >= MAX_ATTEMPTS) break;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+    }
 
     if (!openRouterRes.ok) {
+      const status = openRouterRes.status;
       const errorText = await openRouterRes.text();
-      console.error(`OpenRouter error for ${modelId} (${openRouterRes.status}):`, errorText);
-      let humanMsg = "The model provider encountered a temporary issue. Please retry.";
-      try {
-        const parsed = JSON.parse(errorText);
-        humanMsg = parsed.error?.message || parsed.message || humanMsg;
-      } catch {
-        if (openRouterRes.status === 429) {
-          humanMsg = "Rate limit reached for this free model. Try again in a few seconds.";
-        } else if (openRouterRes.status === 404) {
-          humanMsg = "This free model is currently unavailable on OpenRouter.";
-        }
+      console.error(`OpenRouter error for ${modelId} (${status}):`, errorText);
+
+      let humanMsg: string;
+      if (status === 429) {
+        humanMsg = "This free model is busy right now. Please wait a few seconds and retry, or pick another model.";
+      } else if (status === 404) {
+        humanMsg = "This model is not available on the free tier. Please choose another model.";
+      } else {
+        humanMsg = "The model provider had a temporary issue. Please retry.";
       }
 
       // Track failure in PostHog
@@ -127,7 +135,7 @@ export async function POST(req: NextRequest) {
           event: "model_stream_failed",
           properties: {
             modelId,
-            status: openRouterRes.status,
+            status,
             error: humanMsg,
           },
         });
@@ -137,7 +145,7 @@ export async function POST(req: NextRequest) {
 
       return new Response(
         JSON.stringify({ error: humanMsg }),
-        { status: openRouterRes.status, headers: { "Content-Type": "application/json" } }
+        { status, headers: { "Content-Type": "application/json" } }
       );
     }
 

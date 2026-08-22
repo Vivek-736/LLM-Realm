@@ -98,17 +98,6 @@ export const FREE_MODELS_CATALOG: readonly ExtendedFreeModel[] = [
     contextRatio: 0.131,
   },
   {
-    id: "deepseek/deepseek-r1:free",
-    name: "DeepSeek R1",
-    vendor: "DeepSeek",
-    initial: "D",
-    contextLength: 64000,
-    formattedContext: "64K",
-    description: "Reinforcement-learning driven reasoning model.",
-    pricing: { prompt: "$0.0000", completion: "$0.0000" },
-    contextRatio: 0.064,
-  },
-  {
     id: "mistralai/mistral-small-24b-instruct:free",
     name: "Mistral Small 24B",
     vendor: "Mistral",
